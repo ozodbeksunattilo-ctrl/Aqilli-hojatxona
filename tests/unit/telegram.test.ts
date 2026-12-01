@@ -10,7 +10,7 @@ import {
   shiftEndedMessage,
   shiftStartedMessage,
   type BotData,
-} from '../../supabase/functions/_shared/telegram';
+} from '../../api/_lib/telegram';
 
 const tz = 'Asia/Tashkent';
 

@@ -518,7 +518,7 @@ export class DemoBackend implements Backend {
   }
 
   hardwareEndpoint() {
-    return 'https://<PROJECT_REF>.supabase.co/functions/v1/turnstile-events';
+    return 'https://<SITE>.vercel.app/api/turnstile-events';
   }
 
   /** Demo only: wipe local data and re-seed. */

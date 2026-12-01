@@ -1,6 +1,6 @@
 /**
- * Validation of hardware payloads for POST /functions/v1/turnstile-events.
- * Pure TypeScript so it runs both in Deno (Edge Function) and Node (tests).
+ * Validation of hardware payloads for POST /api/turnstile-events.
+ * Pure TypeScript so it runs both in the Vercel function and the tests.
  */
 export const EVENT_TYPES = [
   'passage_confirmed',

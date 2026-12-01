@@ -1,19 +1,19 @@
 /**
- * POST /functions/v1/telegram-bot   (Telegram webhook)
+ * POST /api/telegram-bot   (Vercel function)   (Telegram webhook)
  *
  * Register once:
- *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=<FUNCTIONS_URL>/telegram-bot&secret_token=<TELEGRAM_WEBHOOK_SECRET>
+ *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<SITE>/api/telegram-bot&secret_token=<TELEGRAM_WEBHOOK_SECRET>
  *
  * Only Telegram user IDs listed in Settings → Telegram (or TELEGRAM_ADMIN_IDS)
- * can run commands. The bot token lives only in Edge Function secrets.
+ * can run commands. The bot token lives only in Vercel environment variables.
  */
-import { json, safeEqual } from '../_shared/http.ts';
-import { serviceClient, telegramAdminIds } from '../_shared/supabase.ts';
-import { handleCommand, isAuthorized, parseCommand, sendTelegramMessage, type BotData } from '../_shared/telegram.ts';
+import { json, safeEqual } from './_lib/http.js';
+import { env, serviceClient, telegramAdminIds } from './_lib/supabase.js';
+import { handleCommand, isAuthorized, parseCommand, sendTelegramMessage, type BotData } from './_lib/telegram.js';
 
-Deno.serve(async (req) => {
-  const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
-  const secret = Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '';
+async function handle(req: Request): Promise<Response> {
+  const token = env('TELEGRAM_BOT_TOKEN');
+  const secret = env('TELEGRAM_WEBHOOK_SECRET') || '';
   if (!token) return json({ error: 'Bot not configured' }, 503);
   if (!secret || !safeEqual(req.headers.get('x-telegram-bot-api-secret-token') ?? '', secret)) {
     return json({ error: 'Forbidden' }, 403);
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
         .order('start_time', { ascending: false })
         .limit(limit);
       if (error) throw error;
-      // deno-lint-ignore no-explicit-any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (data ?? []).map((s: any) => ({ ...s, employee_name: s.employee?.full_name ?? '—' }));
     },
   };
@@ -79,4 +79,6 @@ Deno.serve(async (req) => {
     await sendTelegramMessage(token, message.chat.id, '⚠️ Something went wrong. Please try again.').catch(() => {});
   }
   return json({ ok: true });
-});
+}
+
+export { handle as GET, handle as OPTIONS, handle as POST };

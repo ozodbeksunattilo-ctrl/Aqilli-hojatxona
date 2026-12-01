@@ -19,7 +19,7 @@ export type LiveTopic = 'events' | 'shifts' | 'devices' | 'settings';
 
 /**
  * Everything the UI needs from the server. Two implementations:
- *  - SupabaseBackend: production (Postgres + RLS + RPC + Realtime + Edge Functions)
+ *  - SupabaseBackend: production (Postgres + RLS + RPC + Realtime + Vercel api/ functions)
  *  - DesktopBackend: the Electron cash-desk app (local SQLite, USB turnstile, Telegram bot)
  *  - DemoBackend: self-contained in-browser demo used when Supabase is not configured
  */

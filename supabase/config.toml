@@ -1,4 +1,4 @@
-# Supabase CLI configuration (used by `supabase start` / `supabase functions deploy`).
+# Supabase CLI configuration (used by `supabase start` / `supabase db push`).
 project_id = "smart-restroom"
 
 [api]
@@ -12,17 +12,3 @@ enable_signup = false
 [auth.email]
 enable_signup = false
 enable_confirmations = false
-
-# Hardware and Telegram cannot send Supabase JWTs; these functions
-# authenticate requests with their own secrets.
-[functions.turnstile-events]
-verify_jwt = false
-
-[functions.telegram-bot]
-verify_jwt = false
-
-[functions.telegram-dispatch]
-verify_jwt = false
-
-[functions.admin-users]
-verify_jwt = true

@@ -163,10 +163,10 @@ export const messages: Record<string, Record<Locale, string>> = {
     'uz-cyrl': 'Фақат бу фойдаланувчилар билдиришнома олади ва /today, /report, /employees, /active, /shifts буйруқларини ишлата олади. IDни кўриш учун ботга /start юборинг.',
     ru: 'Только эти пользователи получают уведомления и могут использовать команды /today, /report, /employees, /active, /shifts. Отправьте боту /start, чтобы узнать свой ID.',
   },
-  'The bot token is stored only as a server secret (Supabase Edge Function) and is never sent to the browser.': {
-    uz: 'Bot kaliti faqat server maxfiy ma’lumoti (Supabase Edge Function) sifatida saqlanadi va brauzerga yuborilmaydi.',
-    'uz-cyrl': 'Бот калити фақат сервер махфий маълумоти (Supabase Edge Function) сифатида сақланади ва браузерга юборилмайди.',
-    ru: 'Токен бота хранится только как секрет сервера (Supabase Edge Function) и никогда не отправляется в браузер.',
+  'The bot token is stored only as a server secret (Vercel) and is never sent to the browser.': {
+    uz: 'Bot kaliti faqat server maxfiy ma’lumoti (Vercel) sifatida saqlanadi va brauzerga yuborilmaydi.',
+    'uz-cyrl': 'Бот калити фақат сервер махфий маълумоти (Vercel) сифатида сақланади ва браузерга юборилмайди.',
+    ru: 'Токен бота хранится только как секрет сервера (Vercel) и никогда не отправляется в браузер.',
   },
   Notifications: { uz: 'Bildirishnomalar', 'uz-cyrl': 'Билдиришномалар', ru: 'Уведомления' },
   'What gets sent to Telegram': { uz: 'Telegramga yuboriladigan ma’lumotlar', 'uz-cyrl': 'Телеграмга юбориладиган маълумотлар', ru: 'Что отправляется в Telegram' },

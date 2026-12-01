@@ -142,7 +142,7 @@ export default function SettingsPage() {
             hint={t('Only these users receive notifications and can use /today, /report, /employees, /active, /shifts. Send /start to the bot to see your ID.')}>
             <Input value={ids} onChange={(e) => setIds(e.target.value)} placeholder="123456789, 987654321" />
           </Field>
-          <p className="mt-3 text-xs text-subtle">{t('The bot token is stored only as a server secret (Supabase Edge Function) and is never sent to the browser.')}</p>
+          <p className="mt-3 text-xs text-subtle">{t('The bot token is stored only as a server secret (Vercel) and is never sent to the browser.')}</p>
         </Section>
         )}
 

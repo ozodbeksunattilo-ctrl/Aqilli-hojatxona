@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePayload, readDeviceToken, MAX_BATCH } from '../../supabase/functions/_shared/events';
+import { parsePayload, readDeviceToken, MAX_BATCH } from '../../api/_lib/events';
 import { DeviceClient, MemoryStorage, backoffMs } from '../../hardware/simulator/device-client';
 
 describe('turnstile payload validation', () => {

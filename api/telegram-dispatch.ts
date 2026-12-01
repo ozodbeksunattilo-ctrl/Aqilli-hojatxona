@@ -1,22 +1,22 @@
 /**
- * POST /functions/v1/telegram-dispatch
+ * POST /api/telegram-dispatch   (Vercel function)
  *
  * Delivers queued notifications (notification_outbox) to every authorised
- * admin chat. Triggered by pg_net on insert and by pg_cron every minute, so a
+ * admin chat. Triggered by pg_net on insert and by pg_cron every minute (supabase/setup/production.sql), so a
  * Telegram outage only delays messages — it never loses them.
  *
  *   Dispatcher:  header `x-dispatch-secret: <DISPATCH_SECRET>`
  *   Admin UI:    { "action": "status" | "test" } with the admin's JWT
  */
-import { corsHeaders, json, safeEqual } from '../_shared/http.ts';
-import { serviceClient, telegramAdminIds, userClient } from '../_shared/supabase.ts';
-import { renderNotification, sendTelegramMessage } from '../_shared/telegram.ts';
+import { corsHeaders, json, safeEqual } from './_lib/http.js';
+import { env, serviceClient, telegramAdminIds, userClient } from './_lib/supabase.js';
+import { renderNotification, sendTelegramMessage } from './_lib/telegram.js';
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   const db = serviceClient();
-  const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
-  const secret = Deno.env.get('DISPATCH_SECRET') ?? '';
+  const token = env('TELEGRAM_BOT_TOKEN');
+  const secret = env('DISPATCH_SECRET') || '';
   const body = await req.json().catch(() => ({}));
 
   if (body?.action === 'status' || body?.action === 'test') {
@@ -51,4 +51,6 @@ Deno.serve(async (req) => {
     }
   }
   return json({ claimed: jobs?.length ?? 0, sent });
-});
+}
+
+export { handle as GET, handle as OPTIONS, handle as POST };

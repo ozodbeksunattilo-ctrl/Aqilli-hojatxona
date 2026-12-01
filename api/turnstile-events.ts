@@ -1,5 +1,5 @@
 /**
- * POST /functions/v1/turnstile-events
+ * POST /api/turnstile-events   (Vercel function)
  *
  * Hardware entry point. Accepts one event or a batch `{ "events": [...] }`
  * (offline queue flush). Every event is authenticated against the device's
@@ -7,11 +7,11 @@
  *
  * Headers: X-Device-Token: <token>   (or Authorization: Bearer <token>)
  */
-import { corsHeaders, json } from '../_shared/http.ts';
-import { parsePayload, readDeviceToken } from '../_shared/events.ts';
-import { serviceClient } from '../_shared/supabase.ts';
+import { corsHeaders, json } from './_lib/http.js';
+import { parsePayload, readDeviceToken } from './_lib/events.js';
+import { serviceClient } from './_lib/supabase.js';
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
@@ -55,4 +55,6 @@ Deno.serve(async (req) => {
   const anyRetry = results.some((r) => r.status === 'retry');
   const single = !Array.isArray((body as { events?: unknown }).events);
   return json(single ? results[0] : { results }, anyRetry ? 503 : 200);
-});
+}
+
+export { handle as GET, handle as OPTIONS, handle as POST };

@@ -13,3 +13,5 @@ supabase/.branches
 # desktop app
 dist-electron
 release
+
+.env*

@@ -46,7 +46,7 @@ export interface EmployeeRow {
   on_shift: boolean;
 }
 
-/** Data the bot needs; implemented with the Supabase service client in the Edge Function. */
+/** Data the bot needs; implemented with the Supabase service client in api/telegram-bot.ts. */
 export interface BotData {
   timezone(): Promise<string>;
   today(): Promise<{ date: string; male: number; female: number; total: number; active_shifts: number; completed_shifts: number }>;

@@ -25,7 +25,7 @@
 #define DEVICE_TOKEN       "<paste token from Admin → Devices>"
 #define WIFI_SSID          "<wifi>"
 #define WIFI_PASSWORD      "<password>"
-#define API_URL            "https://<PROJECT_REF>.supabase.co/functions/v1/turnstile-events"
+#define API_URL            "https://<SITE>.vercel.app/api/turnstile-events"
 #define FIRMWARE_VERSION   "1.0.0"
 
 #define PASSAGE_PIN        27     // opto-isolated "passage complete" / rotation sensor

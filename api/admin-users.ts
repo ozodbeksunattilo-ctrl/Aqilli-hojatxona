@@ -1,5 +1,5 @@
 /**
- * POST /functions/v1/admin-users   (called by the admin web UI with the user's JWT)
+ * POST /api/admin-users   (Vercel function)   (called by the admin web UI with the user's JWT)
  *
  * Account management that needs the Supabase Auth admin API:
  *   { action: 'create', username, full_name, password }
@@ -7,16 +7,16 @@
  *   { action: 'set_active', user_id, is_active }
  *   { action: 'reset_password', user_id, password }
  */
-import { corsHeaders, json } from '../_shared/http.ts';
-import { serviceClient, userClient } from '../_shared/supabase.ts';
+import { corsHeaders, json } from './_lib/http.js';
+import { env, serviceClient, userClient } from './_lib/supabase.js';
 
 const USERNAME = /^[a-z0-9][a-z0-9_.]{2,31}$/;
-const EMAIL_DOMAIN = Deno.env.get('AUTH_EMAIL_DOMAIN') ?? 'smartrestroom.local';
+const EMAIL_DOMAIN = env('AUTH_EMAIL_DOMAIN') || 'smartrestroom.local';
 
 const validPassword = (p: unknown): p is string => typeof p === 'string' && p.length >= 8 && p.length <= 72;
 const validName = (n: string) => n.length >= 2 && n.length <= 80;
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
@@ -100,4 +100,6 @@ Deno.serve(async (req) => {
     default:
       return json({ error: 'Unknown action' }, 400);
   }
-});
+}
+
+export { handle as GET, handle as OPTIONS, handle as POST };

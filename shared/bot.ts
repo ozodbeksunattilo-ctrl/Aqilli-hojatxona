@@ -1,8 +1,6 @@
 /**
  * Telegram admin bot — message routing shared by both places the bot can run:
  *   • electron/telegram.ts  — inside the desktop app (long polling, when no cloud is set up)
- *   • api/telegram.ts       — Vercel webhook (24/7), answering from the snapshot the
- *                             cash-desk PC uploads every few seconds (api/sync.ts)
  * Pure TypeScript, no Node/Electron APIs.
  */
 

@@ -17,7 +17,7 @@ for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i].replac
 
 const deviceId = args.get('device') ?? 'MEN-001';
 const token = args.get('token') ?? process.env[`SIM_TOKEN_${deviceId.replace(/-/g, '_')}`] ?? '';
-const url = args.get('url') ?? `${process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321'}/functions/v1/turnstile-events`;
+const url = args.get('url') ?? `${process.env.SITE_URL ?? 'http://localhost:3000'}/api/turnstile-events`;
 const perMinute = Number(args.get('rate') ?? 6);
 
 if (!token) {

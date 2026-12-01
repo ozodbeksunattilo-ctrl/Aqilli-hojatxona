@@ -33,18 +33,17 @@ export class SupabaseBackend implements Backend {
     return data as T;
   }
 
+  /** Server functions live next to the site on Vercel (api/*.ts) and get the caller's JWT. */
   private async invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> {
-    const { data, error } = await this.db.functions.invoke(fn, { body });
-    if (error) {
-      let message = error.message;
-      try {
-        const ctx = (error as { context?: Response }).context;
-        if (ctx) message = (await ctx.json()).error ?? message;
-      } catch {
-        /* keep the generic message */
-      }
-      throw new BackendError(message);
-    }
+    const { data: session } = await this.db.auth.getSession();
+    const res = await fetch(`/api/${fn}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session?.access_token ?? ''}` },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    if (!res) throw new BackendError('Network error');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new BackendError((data as { error?: string }).error ?? `HTTP ${res.status}`);
     return data as T;
   }
 
@@ -259,6 +258,6 @@ export class SupabaseBackend implements Backend {
   }
 
   hardwareEndpoint() {
-    return `${env.supabaseUrl}/functions/v1/turnstile-events`;
+    return `${window.location.origin}/api/turnstile-events`;
   }
 }

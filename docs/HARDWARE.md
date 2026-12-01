@@ -24,11 +24,11 @@ on the real turnstile model before going live.
         ESP32 controller (one per turnstile)
           1. debounce + validate pulse
           2. append event to flash queue  (survives power loss)
-          3. POST batch → /functions/v1/turnstile-events  (HTTPS, X-Device-Token)
+          3. POST batch → /api/turnstile-events  (HTTPS, X-Device-Token)
           4. drop events from queue only after a final server status
                      │
                      ▼
-        Supabase Edge Function ─► ingest_turnstile_event()  (one DB transaction)
+        Vercel /api/turnstile-events ─► ingest_turnstile_event()  (one DB transaction)
           • verifies device token (sha256 hash)       • de-duplicates (device_id, event_id)
           • picks gender from the device              • locks + increments the active shift
           • writes entry_events + device_logs         • Realtime → dashboards update
@@ -84,7 +84,7 @@ Configure at the top of the file:
 |----------|---------|
 | `DEVICE_ID` | `MEN-001` or `WOMEN-001` |
 | `DEVICE_TOKEN` | Generated in **Admin → Devices → Provision token** (shown once) or by `pnpm bootstrap` |
-| `API_URL` | `https://<PROJECT_REF>.supabase.co/functions/v1/turnstile-events` |
+| `API_URL` | `https://<SITE>.vercel.app/api/turnstile-events` |
 | `PASSAGE_ACTIVE_LOW`, `PULSES_PER_PASSAGE`, `DEBOUNCE_MS`, `MIN_PASSAGE_GAP_MS` | From the site survey (§2) |
 
 Behaviour:
@@ -106,7 +106,7 @@ Behaviour:
 
 ## 5. HTTP contract
 
-`POST /functions/v1/turnstile-events`
+`POST /api/turnstile-events`
 
 Headers: `Content-Type: application/json`, `X-Device-Token: <token>` (or `Authorization: Bearer <token>`).
 

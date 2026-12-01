@@ -1,6 +1,6 @@
 -- =============================================================================
 -- One-time, project-specific setup. Run in the Supabase SQL editor AFTER the
--- migrations and after deploying the Edge Functions. Replace the <...> values.
+-- migrations and after the first Vercel deploy. Replace the <...> values.
 -- Not a migration on purpose: it contains your project URL and a secret.
 -- =============================================================================
 
@@ -9,8 +9,8 @@ create extension if not exists pg_cron;
 
 -- Where the database should "kick" the Telegram dispatcher (pg_net, async).
 insert into app_private.config (key, value) values
-  ('dispatch_url', 'https://<PROJECT_REF>.supabase.co/functions/v1/telegram-dispatch'),
-  ('dispatch_secret', '<SAME VALUE AS THE DISPATCH_SECRET EDGE FUNCTION SECRET>')
+  ('dispatch_url', 'https://<SITE>.vercel.app/api/telegram-dispatch'),
+  ('dispatch_secret', '<SAME VALUE AS THE DISPATCH_SECRET VERCEL ENVIRONMENT VARIABLE>')
 on conflict (key) do update set value = excluded.value;
 
 -- Every minute: enqueue the daily report at the configured hour, then retry

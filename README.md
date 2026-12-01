@@ -5,7 +5,7 @@ Paid-restroom visitor management. Two tripod turnstiles (men / women) count ever
 gets live dashboards, analytics, reports and Telegram notifications.
 
 * **Frontend** — React 18 · TypeScript · Tailwind CSS · Framer Motion · Recharts · Lucide
-* **Backend** — Supabase: PostgreSQL (RLS, atomic SQL functions), Auth, Realtime, Edge Functions (Deno)
+* **Backend** — Supabase: PostgreSQL (RLS, atomic SQL functions), Auth, Realtime; server functions on Vercel (`api/`)
 * **Hardware** — ESP32 store-and-forward controller per turnstile ([docs/HARDWARE.md](docs/HARDWARE.md))
 * **Telegram** — notifications + admin bot commands, delivered through a transactional outbox
 
@@ -14,14 +14,14 @@ gets live dashboards, analytics, reports and Telegram notifications.
 > Setup, wiring and bot guide (Uzbek): [docs/DESKTOP.md](docs/DESKTOP.md). Build: `pnpm dist:win`.
 
 ```
- Turnstile ──► ESP32 (flash queue) ──HTTPS──► Edge Function turnstile-events
+ Turnstile ──► ESP32 (flash queue) ──HTTPS──► Vercel /api/turnstile-events
                                                    │  ingest_turnstile_event()  ← one transaction:
                                                    │  verify token · dedupe · lock shift · +1
                                                    ▼
  Employee / Admin web app ◄── Realtime ── PostgreSQL (source of truth, RLS) ──► notification_outbox
                                                                                    │ pg_net / pg_cron
                                                                                    ▼
-                                                       Edge Function telegram-dispatch ──► Telegram
+                                                       Vercel /api/telegram-dispatch ──► Telegram
 ```
 
 ---
@@ -63,17 +63,21 @@ In Vercel: **Add New → Project → Import** the repository. Everything else is
 `vercel.json` (Vite, `pnpm install --frozen-lockfile`, `pnpm build`, output `dist`, SPA
 rewrites so refreshing `/admin/...` never returns 404, cache and security headers).
 
+Connect Supabase through **Vercel → Storage → Supabase** (the integration). It injects
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server functions in `api/`)
+and `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` (baked into the web app at
+build time — **redeploy** after changing them). Add these yourself:
+
 | Vercel environment variable | Value |
 |---|---|
-| `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | the project's anon (public) key |
-| `VITE_AUTH_EMAIL_DOMAIN` | `smartrestroom.local` (optional) |
+| `TELEGRAM_BOT_TOKEN` | from @BotFather |
+| `TELEGRAM_WEBHOOK_SECRET` | random 32+ chars |
+| `DISPATCH_SECRET` | random 32+ chars (same value as in `supabase/setup/production.sql`) |
+| `TELEGRAM_ADMIN_IDS` | your numeric Telegram id (optional, also editable in Settings) |
 
-Without these variables the deployment runs the labelled **local demo** — handy for a preview
-link. `VITE_*` values are baked in at build time, so **redeploy** after changing them.
-Never add `SUPABASE_SERVICE_ROLE_KEY` or the Telegram token to Vercel — they belong only in
-Supabase Edge Function secrets. After the first deploy, set the Supabase Auth *Site URL* to the
-Vercel domain.
+Without Supabase variables the deployment runs the labelled **local demo**. The service role
+key and the bot token are read only by `api/*.ts` — never by the browser bundle. After the
+first deploy, set the Supabase Auth *Site URL* to the Vercel domain.
 
 ## 2. Production setup (Supabase)
 
@@ -84,27 +88,15 @@ Vercel domain.
 3. In **Authentication → Providers → Email**: disable *sign-ups* and *confirm email*
    (accounts are created by the admin only; usernames map to `<username>@smartrestroom.local`).
 
-### 2.2 Edge Functions & secrets
-```bash
-supabase functions deploy turnstile-events --no-verify-jwt
-supabase functions deploy telegram-bot --no-verify-jwt
-supabase functions deploy telegram-dispatch --no-verify-jwt
-supabase functions deploy admin-users
-
-supabase secrets set \
-  TELEGRAM_BOT_TOKEN=<from @BotFather> \
-  TELEGRAM_WEBHOOK_SECRET=<random 32+ chars> \
-  DISPATCH_SECRET=<random 32+ chars> \
-  TELEGRAM_ADMIN_IDS=<your numeric Telegram id> \
-  AUTH_EMAIL_DOMAIN=smartrestroom.local
-```
-(`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically.)
+### 2.2 Server functions
+`api/turnstile-events`, `api/admin-users`, `api/telegram-bot` and `api/telegram-dispatch` deploy
+with the site on Vercel; their secrets are the Vercel environment variables listed in §1.
 
 ### 2.3 Scheduling & Telegram
 * Edit and run `supabase/setup/production.sql` in the SQL editor (enables `pg_net` + `pg_cron`,
   stores the dispatcher URL/secret, schedules the per-minute tick for daily reports and retries).
 * Register the bot webhook once:
-  `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<REF>.supabase.co/functions/v1/telegram-bot&secret_token=<TELEGRAM_WEBHOOK_SECRET>`
+  `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<SITE>.vercel.app/api/telegram-bot&secret_token=<TELEGRAM_WEBHOOK_SECRET>`
 * Send `/start` to the bot — it replies with your Telegram ID if it is not yet authorised.
 
 ### 2.4 Accounts, devices, web app
@@ -136,7 +128,7 @@ Flash the controllers (see [docs/HARDWARE.md](docs/HARDWARE.md)), confirm both t
 * **RLS everywhere.** Employees see only their own profile, shifts and events; admins see all.
 * **Role from `app_metadata`** (service-role only) — users can never promote themselves.
 * **Device tokens** are 256-bit random, stored as SHA-256, shown once, rotatable per device.
-* **Secrets stay server-side**: bot token, service role key and dispatcher secret live only in Edge Function secrets.
+* **Secrets stay server-side**: bot token, service role key and dispatcher secret live only in Vercel server-side environment variables.
 * **Telegram commands** are restricted to the authorised user IDs; the webhook is verified with Telegram's secret header.
 * Deactivated employees are banned in Supabase Auth (sessions revoked) and blocked by RLS.
 * CSV export neutralises spreadsheet formula injection.
@@ -167,7 +159,6 @@ src/
   types/  utils/
 supabase/
   migrations/      schema · business logic · security (RLS, grants, realtime)
-  functions/       turnstile-events · admin-users · telegram-bot · telegram-dispatch · _shared/
   setup/           production.sql (pg_net / pg_cron, project specific)
 hardware/
   esp32-turnstile/ reference firmware (Arduino)
