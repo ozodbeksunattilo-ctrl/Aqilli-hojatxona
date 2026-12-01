@@ -3,13 +3,14 @@
  *
  *   renderer (React UI) ──IPC "rpc"──► Core (SQLite)  ◄── TurnstileLink (USB adapter)
  *                                         │
- *                                         └──► TelegramBot (long polling + outbox)
+ *                                         └──► TelegramBot (outbox; long polling or the Vercel webhook via CloudSync)
  */
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerSaveBlocker, shell, Tray } from 'electron';
 import dns from 'node:dns';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
+import { CloudSync } from './cloud';
 import { AppError, Core, type HardwareConfig } from './core';
 import { openDatabase } from './db';
 import { TelegramBot } from './telegram';
@@ -43,6 +44,7 @@ mkdirSync(backupDir, { recursive: true });
 const core = new Core(openDatabase(join(dataDir, 'smart-restroom.db')));
 const link = new TurnstileLink(core);
 const bot = new TelegramBot(core, link);
+const cloud = new CloudSync(core, bot);
 
 // Development convenience: reuse the token from .env until one is saved in Sozlamalar → Telegram.
 if (isDev && process.env.TELEGRAM_BOT_TOKEN && !core.getKv('telegram_token', '')) {
@@ -251,6 +253,7 @@ app.whenReady().then(async () => {
   createWindow();
   await link.restart();
   await bot.restart();
+  cloud.start();
   try {
     backup();
   } catch (e) {
@@ -267,6 +270,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   quitting = true;
+  cloud.stop();
   bot.stop();
   void link.stop();
 });

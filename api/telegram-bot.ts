@@ -1,84 +1,64 @@
 /**
  * POST /api/telegram-bot   (Vercel function)   (Telegram webhook)
  *
- * Register once:
- *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<SITE>/api/telegram-bot&secret_token=<TELEGRAM_WEBHOOK_SECRET>
- *
- * Only Telegram user IDs listed in Settings → Telegram (or TELEGRAM_ADMIN_IDS)
- * can run commands. The bot token lives only in Vercel environment variables.
+ * Answers bot admins 24/7 from the latest snapshot uploaded by the cash-desk PC
+ * (api/sync.ts registers this webhook automatically). "Close shift" is queued
+ * for the PC; it is refused while the PC is offline.
  */
+import { route, staleNote, STALE_MS, type TgUpdate } from '../shared/bot.js';
+import { loadCloud, tg, webhookSecret } from './_lib/cloud.js';
 import { json, safeEqual } from './_lib/http.js';
-import { env, serviceClient, telegramAdminIds } from './_lib/supabase.js';
-import { handleCommand, isAuthorized, parseCommand, sendTelegramMessage, type BotData } from './_lib/telegram.js';
+import { serviceClient } from './_lib/supabase.js';
+
+const ok = () => json({ ok: true });
 
 async function handle(req: Request): Promise<Response> {
-  const token = env('TELEGRAM_BOT_TOKEN');
-  const secret = env('TELEGRAM_WEBHOOK_SECRET') || '';
-  if (!token) return json({ error: 'Bot not configured' }, 503);
-  if (!secret || !safeEqual(req.headers.get('x-telegram-bot-api-secret-token') ?? '', secret)) {
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  const db = serviceClient();
+  const cloud = await loadCloud(db);
+  if (!cloud?.bot_token) return json({ error: 'Bot not configured' }, 503);
+  if (!safeEqual(req.headers.get('x-telegram-bot-api-secret-token') ?? '', await webhookSecret(cloud.sync_key_hash))) {
     return json({ error: 'Forbidden' }, 403);
   }
 
-  const update = await req.json().catch(() => null);
-  const message = update?.message;
-  const command = parseCommand(message?.text);
-  if (!message || !command) return json({ ok: true });
-
-  const db = serviceClient();
-  const fromId: number | undefined = message.from?.id;
-  if (!isAuthorized(fromId, await telegramAdminIds(db))) {
-    await sendTelegramMessage(token, message.chat.id,
-      `⛔️ Access denied.\nYour Telegram ID is <code>${fromId}</code> — ask the administrator to add it in Settings → Telegram.`);
-    return json({ ok: true });
+  const update = (await req.json().catch(() => null)) as TgUpdate | null;
+  const token = cloud.bot_token;
+  const snap = cloud.snapshot;
+  if (!update) return ok();
+  if (!snap) {
+    const chat = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
+    if (chat) await tg(token, 'sendMessage', { chat_id: chat, text: '⏳ Kassa kompyuteri hali bulutga ulanmagan.' }).catch(() => {});
+    return ok();
   }
+  const stale = Date.now() - Date.parse(snap.at) >= STALE_MS;
 
-  const data: BotData = {
-    async timezone() {
-      const { data } = await db.from('app_settings').select('timezone').eq('id', 1).single();
-      return data?.timezone ?? 'UTC';
-    },
-    async today() {
-      const { data, error } = await db.rpc('get_today_summary');
-      if (error) throw error;
-      return data;
-    },
-    async dailyReport() {
-      const { data, error } = await db.rpc('build_daily_report', { p_day: null });
-      if (error) throw error;
-      return data;
-    },
-    async employees() {
-      const [{ data: people }, { data: active }] = await Promise.all([
-        db.from('profiles').select('id, full_name, username, is_active').eq('role', 'employee').order('full_name'),
-        db.from('shifts').select('employee_id').eq('status', 'active'),
-      ]);
-      const on = new Set((active ?? []).map((s) => s.employee_id));
-      return (people ?? []).map((p) => ({ ...p, on_shift: on.has(p.id) }));
-    },
-    async activeShifts() {
-      const { data, error } = await db.rpc('get_active_shifts');
-      if (error) throw error;
-      return data ?? [];
-    },
-    async recentShifts(limit) {
-      const { data, error } = await db
-        .from('shifts')
-        .select('start_time, end_time, male_count, female_count, total_count, status, employee:profiles!shifts_employee_id_fkey(full_name)')
-        .order('start_time', { ascending: false })
-        .limit(limit);
-      if (error) throw error;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (data ?? []).map((s: any) => ({ ...s, employee_name: s.employee?.full_name ?? '—' }));
-    },
-  };
-
-  try {
-    await sendTelegramMessage(token, message.chat.id, await handleCommand(command, data));
-  } catch (err) {
-    console.error('command failed', command, err);
-    await sendTelegramMessage(token, message.chat.id, '⚠️ Something went wrong. Please try again.').catch(() => {});
+  for (const a of route(update, snap)) {
+    try {
+      if (a.type === 'contact') {
+        await db.from('bot_cloud_inbox').insert({ kind: 'contact', payload: { ...a.user, last_seen: new Date().toISOString() } });
+      } else if (a.type === 'send') {
+        await tg(token, 'sendMessage', {
+          chat_id: a.chatId, text: a.text, parse_mode: 'HTML', disable_web_page_preview: true,
+          ...(a.markup ? { reply_markup: a.markup } : {}),
+        });
+      } else if (a.type === 'answer') {
+        await tg(token, 'answerCallbackQuery', { callback_query_id: a.callbackId, text: a.text, show_alert: a.alert });
+      } else if (a.type === 'close_shift') {
+        if (stale) {
+          await tg(token, 'answerCallbackQuery', {
+            callback_query_id: a.callbackId, show_alert: true,
+            text: `Kassa kompyuteri oflayn — smena yopilmadi.${staleNote(snap).replace(/<[^>]+>/g, '')}`.slice(0, 190),
+          });
+        } else {
+          await db.from('bot_cloud_inbox').insert({ kind: 'command', payload: { type: 'close_shift', shiftId: a.shiftId, by: a.by, at: new Date().toISOString() } });
+          await tg(token, 'answerCallbackQuery', { callback_query_id: a.callbackId, text: 'Buyruq yuborildi — smena bir necha soniyada yopiladi' });
+        }
+      }
+    } catch (e) {
+      console.error('[telegram-bot]', a.type, e);
+    }
   }
-  return json({ ok: true });
+  return ok();
 }
 
-export { handle as GET, handle as OPTIONS, handle as POST };
+export { handle as POST };
