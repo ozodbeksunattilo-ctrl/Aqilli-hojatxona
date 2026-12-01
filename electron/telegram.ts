@@ -47,7 +47,6 @@ export class TelegramBot {
   private error: string | null = null;
   private lastUnassignedAlert = 0;
   private offlineSince: number | null = null;
-  private offlineAlerted = false;
   private generation = 0;
   /** Set by CloudSync: when true the webhook owns incoming messages and we must not poll. */
   cloudMode = false;
@@ -284,6 +283,15 @@ export class TelegramBot {
     this.lastUnassignedAlert = Date.now();
     const t = this.core.todaySummary();
     this.notify(`⚠️ <b>Smena ochilmagan!</b>\nTurniketdan odam o‘tdi, lekin hech kim smenada emas.\nBugun smenasiz o‘tganlar: <b>${num(t.unassigned)}</b>`);
+  }
+
+  // Stored in the database so an app restart does not repeat the "disconnected" alert.
+  private get offlineAlerted() {
+    return this.core.getKv('turnstile_offline_alerted', false);
+  }
+
+  private set offlineAlerted(v: boolean) {
+    if (v !== this.offlineAlerted) this.core.setKv('turnstile_offline_alerted', v);
   }
 
   private onLinkStatus(s: LinkStatus) {
