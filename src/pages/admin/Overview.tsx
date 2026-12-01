@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarDays, Clock, LayoutDashboard, Mars, Radio, Square, Timer, Trophy, User, UserCheck, Users, Venus } from '@/components/ui/icons';
+import { CalendarCheck, Clock, LayoutDashboard, Mars, Radio, Square, Timer, User, Users, Venus } from '@/components/ui/icons';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { backend, errorMessage } from '@/services';
@@ -16,12 +16,11 @@ import { Skeleton } from '@/components/ui/Spinner';
 import { useToast } from '@/components/ui/Toast';
 import { AnimatedNumber, EmptyState, ErrorNote, PageHeader, StatCard, ThLabel } from '@/components/ui/misc';
 import { ShiftsTable } from '@/components/dashboard/ShiftsTable';
-import type { ActiveShift, DailyStat } from '@/types/domain';
+import type { ActiveShift } from '@/types/domain';
 
 type Period = 'today' | 'month' | 'all';
 const ALL_FROM = '2000-01-01';
 
-const sum = (rows: DailyStat[] | undefined) => rows?.reduce((a, r) => ({ male: a.male + r.male, female: a.female + r.female, total: a.total + r.total }), { male: 0, female: 0, total: 0 });
 
 export default function Overview() {
   const toast = useToast();
@@ -32,10 +31,7 @@ export default function Overview() {
   const monthFrom = `${today.slice(0, 8)}01`;
 
   const todaySummary = useAsync(() => backend.getTodaySummary(), [], { live: ['events', 'shifts'], pollMs: 20_000 });
-  const month = useAsync(() => backend.getDailyStats(monthFrom, today), [monthFrom, today], { live: ['events'], pollMs: 60_000 });
-  const all = useAsync(() => backend.getDailyStats(ALL_FROM, today), [today], { live: ['events'], pollMs: 60_000 });
   const active = useAsync(() => backend.getActiveShifts(), [], { live: ['shifts', 'events'], pollMs: 15_000 });
-  const employees = useAsync(() => backend.listEmployees(), [], { live: ['settings'] });
   const recent = useAsync(() => backend.listShifts({ from: addDays(today, -60), to: today, limit: 10 }), [today], { live: ['shifts'] });
 
   const [period, setPeriod] = useState<Period>('today');
@@ -46,9 +42,6 @@ export default function Overview() {
   const [ending, setEnding] = useState(false);
 
   const s = todaySummary.data;
-  const monthTotal = sum(month.data);
-  const allTotal = sum(all.data);
-  const staff = employees.data?.filter((e) => e.role === 'employee');
   const perfRows = (perf.data ?? []).filter((p) => p.shifts > 0 || p.is_active).sort((a, b) => b.total - a.total);
 
   const doForceEnd = async () => {
@@ -65,13 +58,6 @@ export default function Overview() {
     }
   };
 
-  const split = (m?: number, f?: number) => (m === undefined ? undefined : (
-    <span className="inline-flex items-center gap-3 text-[13px] font-medium notranslate">
-      <span className="inline-flex items-center gap-1 text-male"><Mars className="h-4 w-4" />{formatNumber(m)}</span>
-      <span className="inline-flex items-center gap-1 text-female"><Venus className="h-4 w-4" />{formatNumber(f ?? 0)}</span>
-    </span>
-  ));
-
   return (
     <div className="space-y-6">
       <PageHeader icon={<LayoutDashboard />} accent="violet" title={t('Overview')} description={t('Live operations for {business} — today, {date}.', {
@@ -80,11 +66,12 @@ export default function Overview() {
       })} />
       {todaySummary.error && <ErrorNote message={todaySummary.error} />}
 
+      {/* Today only — monthly and all-time numbers are in "Visitors by employee" below. */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard label={t('Visitors today')} value={s?.total} icon={<Users />} accent="violet" index={0} hint={split(s?.male, s?.female)} />
-        <StatCard label={t('This month')} value={monthTotal?.total} icon={<CalendarDays />} accent="sky" index={1} hint={split(monthTotal?.male, monthTotal?.female)} />
-        <StatCard label={t('All time')} value={allTotal?.total} icon={<Trophy />} accent="amber" index={2} hint={split(allTotal?.male, allTotal?.female)} />
-        <StatCard label={t('Employees')} value={staff?.length} icon={<UserCheck />} accent="emerald" index={3}
+        <StatCard label={t('Visitors today')} value={s?.total} icon={<Users />} accent="violet" index={0} />
+        <StatCard label={t('Men')} value={s?.male} icon={<Mars />} accent="male" index={1} />
+        <StatCard label={t('Women')} value={s?.female} icon={<Venus />} accent="female" index={2} />
+        <StatCard label={t('Shifts')} value={s ? s.completed_shifts + s.active_shifts : undefined} icon={<CalendarCheck />} accent="emerald" index={3}
           hint={s ? `${s.active_shifts} ${t('on shift now')} · ${s.completed_shifts} ${t('Ended today').toLowerCase()}` : undefined} />
       </div>
 
