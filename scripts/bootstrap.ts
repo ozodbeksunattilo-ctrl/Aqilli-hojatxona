@@ -50,7 +50,7 @@ async function main() {
       console.log(`  • ${a.username.padEnd(10)} already exists — skipped`);
       continue;
     }
-    const { error } = await db.auth.admin.createUser({
+    const { data: created, error } = await db.auth.admin.createUser({
       email: `${a.username}@${domain}`,
       password: a.password,
       email_confirm: true,
@@ -58,6 +58,8 @@ async function main() {
       app_metadata: { role: a.role },
     });
     if (error) throw new Error(`Creating ${a.username} failed: ${error.message}`);
+    // Supabase Auth stores app_metadata after the insert, so the profile trigger only sees 'employee'.
+    if (a.role === 'admin') await db.from('profiles').update({ role: 'admin' }).eq('id', created.user.id);
     console.log(`  • ${a.username.padEnd(10)} ${a.role.padEnd(9)} password: ${a.password}`);
   }
 
