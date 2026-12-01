@@ -3,18 +3,21 @@
  *
  *   pnpm bootstrap
  *
- * Requires in .env:  VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+ * Requires in .env.local / .env:  SUPABASE_URL (or VITE_SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY
  * Optional:          BOOTSTRAP_ADMIN_PASSWORD, BOOTSTRAP_EMPLOYEES="asqar:Asqar Karimov,bekzod:Bekzod Aliyev,dilnoza:Dilnoza Rahimova"
  *
  * Creates the administrator and the three employee accounts, then provisions
  * an API token for each turnstile controller (MEN-001, WOMEN-001). Generated
  * passwords and tokens are printed ONCE — store them in a password manager.
  */
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-const url = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
+// .env.local comes from `vercel env pull` (Supabase integration values).
+config({ path: ['.env.local', '.env'] });
+
+const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const domain = process.env.VITE_AUTH_EMAIL_DOMAIN ?? 'smartrestroom.local';
 
