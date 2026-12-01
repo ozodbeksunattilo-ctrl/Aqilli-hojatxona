@@ -8,18 +8,11 @@ import { Input } from '@/components/ui/Field';
 import { ErrorNote } from '@/components/ui/misc';
 import { Logo, Wordmark } from '@/components/layout/Logo';
 import { FullScreenLoader } from '@/components/layout/FullScreenLoader';
-import { env } from '@/config/env';
 import { desktop, errorMessage } from '@/services';
 import { formatNumber } from '@/lib/format';
 import { useT } from '@/i18n/I18nProvider';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
 
-const DEMO_ACCOUNTS = [
-  { username: 'admin', password: 'admin123', role: 'Administrator', name: '' },
-  { username: 'asqar', password: 'asqar123', role: 'Employee', name: 'Asqar' },
-  { username: 'bekzod', password: 'bekzod123', role: 'Employee', name: 'Bekzod' },
-  { username: 'dilnoza', password: 'dilnoza123', role: 'Employee', name: 'Dilnoza' },
-];
 
 /** Decorative counter on the brand panel. Shows zeros: real counts are only visible after sign-in. */
 function Showcase() {
@@ -127,7 +120,7 @@ export function LoginPage() {
             <div>
               <label htmlFor="username" className="mb-1.5 block text-[13px] font-medium text-muted">{t('Username')}</label>
               <Input id="username" autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)}
-                leading={<User className="h-4 w-4" />} placeholder={t('e.g. asqar')} className="h-11" />
+                leading={<User className="h-4 w-4" />} placeholder={t('e.g. smena1')} className="h-11" />
             </div>
             <div>
               <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-muted">{t('Password')}</label>
@@ -153,20 +146,6 @@ export function LoginPage() {
             </div>
           )}
 
-          {env.localDemo && (
-            <div className="mt-8 rounded-2xl border border-dashed p-4">
-              <div className="label mb-3">{t('Local demo accounts')}</div>
-              <div className="grid grid-cols-2 gap-2">
-                {DEMO_ACCOUNTS.map((a) => (
-                  <button key={a.username} type="button" onClick={() => { setUsername(a.username); setPassword(a.password); setError(null); }}
-                    className="rounded-xl border bg-elevated/50 px-3 py-2 text-left transition-colors hover:border-brand/40 hover:bg-elevated">
-                    <div className="text-[13px] font-medium">{a.username}</div>
-                    <div className="truncate text-[11px] text-subtle">{t(a.role)}{a.name && ` · ${a.name}`}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           <p className="mt-10 text-center text-xs text-subtle">{t('Protected by role-based access control · All actions are audited')}</p>
         </motion.div>
       </div>

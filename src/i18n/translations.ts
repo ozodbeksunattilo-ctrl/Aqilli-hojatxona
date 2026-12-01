@@ -250,7 +250,7 @@ export const messages: Record<string, Record<Locale, string>> = {
   'Continue': { uz: 'Davom etish', 'uz-cyrl': 'Давом этиш', ru: 'Продолжить' },
   'Show password': { uz: 'Parolni ko‘rsatish', 'uz-cyrl': 'Паролни кўрсатиш', ru: 'Показать пароль' },
   'Hide password': { uz: 'Parolni yashirish', 'uz-cyrl': 'Паролни яшириш', ru: 'Скрыть пароль' },
-  'e.g. asqar': { uz: 'masalan: asqar', 'uz-cyrl': 'масалан: asqar', ru: 'например: asqar' },
+  'e.g. smena1': { uz: 'masalan: smena1', 'uz-cyrl': 'масалан: smena1', ru: 'например: smena1' },
   'Use the username and password provided by your administrator.': {
     uz: 'Administrator bergan foydalanuvchi nomi va paroldan foydalaning.',
     'uz-cyrl': 'Администратор берган фойдаланувчи номи ва паролдан фойдаланинг.',

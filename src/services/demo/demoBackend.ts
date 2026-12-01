@@ -43,80 +43,38 @@ interface DemoState {
 
 const KEY = 'sr-demo-state-v2';
 const SESSION_KEY = 'sr-demo-session';
-const VERSION = 3;
+// v4: real accounts, no generated history (bumping the version re-seeds old browsers).
+const VERSION = 4;
 
 const uid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Visitors per hour (shape of a busy public restroom), scaled with noise.
-const HOUR_CURVE = [2, 1, 1, 1, 2, 6, 18, 34, 52, 58, 55, 60, 72, 70, 58, 54, 60, 74, 80, 66, 48, 32, 16, 6];
-
 function seed(): DemoState {
-  const created = new Date(Date.now() - 45 * 86400_000).toISOString();
-  const users: DemoUser[] = [
-    { id: uid(), username: 'admin', full_name: 'Otabek Administrator', role: 'admin', is_active: true, created_at: created, password: 'admin123' },
-    { id: uid(), username: 'asqar', full_name: 'Asqar Karimov', role: 'employee', is_active: true, created_at: created, password: 'asqar123' },
-    { id: uid(), username: 'bekzod', full_name: 'Bekzod Aliyev', role: 'employee', is_active: true, created_at: created, password: 'bekzod123' },
-    { id: uid(), username: 'dilnoza', full_name: 'Dilnoza Rahimova', role: 'employee', is_active: true, created_at: created, password: 'dilnoza123' },
-  ];
-  const employees = users.filter((u) => u.role === 'employee');
-  const buckets: DemoState['buckets'] = {};
-  const shifts: StoredShift[] = [];
-  const now = new Date();
-  const today = todayStr();
-
-  for (let d = 4; d >= 0; d--) {
-    const day = addDays(today, -d);
-    const weekday = new Date(`${day}T00:00:00`).getDay();
-    const dayFactor = (weekday === 0 || weekday === 6 ? 1.25 : 1) * (0.85 + Math.random() * 0.3);
-    const windows: [number, number][] = [[7, 15], [15, 23]];
-    windows.forEach(([from, to], i) => {
-      const start = new Date(`${day}T${String(from).padStart(2, '0')}:0${Math.floor(Math.random() * 6)}:00`);
-      let end = new Date(`${day}T${String(to - 1).padStart(2, '0')}:5${Math.floor(Math.random() * 9)}:00`);
-      if (start >= now) return;
-      if (end > now) end = new Date(now.getTime() - 25 * 60_000);
-      if (end <= start) return;
-      const emp = employees[(d * 2 + i) % employees.length];
-      let male = 0;
-      let female = 0;
-      for (let h = from; h < to; h++) {
-        const hourStart = new Date(`${day}T${String(h).padStart(2, '0')}:00:00`);
-        if (hourStart >= end) break;
-        const share = Math.min(1, (end.getTime() - hourStart.getTime()) / 3600_000);
-        const n = Math.round(HOUR_CURVE[h] * dayFactor * share * (0.8 + Math.random() * 0.4));
-        const m = Math.round(n * (0.55 + Math.random() * 0.08));
-        const key = `${day}:${String(h).padStart(2, '0')}`;
-        const b = buckets[key] ?? [0, 0];
-        buckets[key] = [b[0] + m, b[1] + (n - m)];
-        male += m;
-        female += n - m;
-      }
-      shifts.push({
-        id: uid(), employee_id: emp.id, start_time: start.toISOString(), end_time: end.toISOString(),
-        male_count: male, female_count: female, late_male_count: 0, late_female_count: 0,
-        status: 'completed', end_reason: 'employee',
-      });
-    });
-  }
-
-  const recentSeen = new Date(now.getTime() - 4000).toISOString();
+  const created = nowIso();
+  const user = (username: string, full_name: string, role: DemoUser['role'], password: string): DemoUser =>
+    ({ id: uid(), username, full_name, role, is_active: true, created_at: created, password });
   return {
     version: VERSION,
-    users,
-    shifts,
+    users: [
+      user('admin', 'Administrator', 'admin', 'admin777'),
+      user('smena1', '1-smena', 'employee', 'smena111'),
+      user('smena2', '2-smena', 'employee', 'smena222'),
+      user('smena3', '3-smena', 'employee', 'smena333'),
+    ],
+    shifts: [],
     events: [],
-    buckets,
+    buckets: {},
     devices: [
-      { id: 'MEN-001', device_name: "Men's restroom turnstile", device_type: 'tripod_turnstile', restroom_type: 'male', status: 'active', last_seen: recentSeen, last_event_at: null, firmware_version: 'demo-1.0.0', queue_depth: 0, token_rotated_at: created },
-      { id: 'WOMEN-001', device_name: "Women's restroom turnstile", device_type: 'tripod_turnstile', restroom_type: 'female', status: 'active', last_seen: recentSeen, last_event_at: null, firmware_version: 'demo-1.0.0', queue_depth: 0, token_rotated_at: created },
+      { id: 'MEN-001', device_name: 'Erkaklar turniketi', device_type: 'tripod_turnstile', restroom_type: 'male', status: 'active', last_seen: null, last_event_at: null, firmware_version: null, queue_depth: null, token_rotated_at: null },
+      { id: 'WOMEN-001', device_name: 'Ayollar turniketi', device_type: 'tripod_turnstile', restroom_type: 'female', status: 'active', last_seen: null, last_event_at: null, firmware_version: null, queue_depth: null, token_rotated_at: null },
     ],
     deviceLogs: [],
     activity: [],
     settings: {
-      business_name: 'Smart Restroom — Chorsu',
-      business_location: 'Chorsu Bazaar, Tashkent',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      business_name: 'Smart Restroom',
+      business_location: '',
+      timezone: 'Asia/Tashkent',
       system_mode: 'demo',
       single_shared_shift: true,
       device_offline_after_seconds: 90,
@@ -139,12 +97,6 @@ export class DemoBackend implements Backend {
 
   constructor() {
     this.channel?.addEventListener('message', (e) => this.listeners.forEach((l) => l(e.data as LiveTopic)));
-    // Controllers "heartbeat" while any demo tab is open.
-    setInterval(() => {
-      this.mutate((s) => {
-        for (const d of s.devices) if (d.status !== 'disabled') d.last_seen = nowIso();
-      }, 'devices');
-    }, 20_000);
   }
 
   // ---------------------------------------------------------------- storage

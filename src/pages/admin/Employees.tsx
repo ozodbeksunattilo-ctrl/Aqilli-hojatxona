@@ -173,9 +173,9 @@ export default function Employees() {
       <Modal open={dialog?.kind === 'create'} onClose={() => setDialog(null)} title={t('Add employee')} description={t('The employee signs in with this username and password.')}
         footer={<><Button variant="ghost" onClick={() => setDialog(null)}>{t('Cancel')}</Button><Button onClick={() => submit()} loading={saving}>{t('Create account')}</Button></>}>
         <form onSubmit={submit} className="space-y-4">
-          <Field label={t('Full name')}><Input required autoFocus value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Asqar Karimov" /></Field>
+          <Field label={t('Full name')}><Input required autoFocus value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="4-smena" /></Field>
           <Field label={t('Username')} hint={t('3–32 characters: a–z, 0–9, dot or underscore')}>
-            <Input required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })} placeholder="asqar" />
+            <Input required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })} placeholder="smena4" />
           </Field>
           <Field label={t('Password')} hint={t('At least 8 characters')}><Input required type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
           {formError && <ErrorNote message={formError} />}
