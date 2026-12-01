@@ -53,8 +53,15 @@ Bot o'zi yuboradigan xabarlar:
 
 Internet bo'lmasa xabarlar navbatda turadi va internet qaytganda yuboriladi.
 
-> Bot faqat **bitta joyda** ishlashi mumkin. Shu tokenni boshqa kompyuterda yoki serverda (webhook)
-> ishlatsangiz, dastur «Bu bot boshqa joyda ham ishlayapti» deb ko'rsatadi.
+**Bot 24/7 ishlaydi (kompyuter o'chiq bo'lsa ham).** Dastur har 10 soniyada bot ma'lumotlarini
+bulutga (Vercel, `https://aqilli-hojatxona.vercel.app/api/sync`) yuboradi va boshliqning savollariga
+bulut javob beradi. Kassa kompyuteri o'chiq yoki internetsiz bo'lsa ham bot javob beradi — faqat
+oxirgi holatni ko'rsatadi va «Kassa kompyuteri oflayn — ma'lumot HH:MM holatida» deb yozadi.
+«Smenani yopish» tugmasi faqat kompyuter onlayn bo'lganda ishlaydi.
+Bulut 2 daqiqadan ko'p ochilmasa, dastur botni o'zi qabul qila boshlaydi (long polling).
+
+> Bot faqat **bitta kassa kompyuterida** ishlashi kerak. Bir xil tokenni ikkita kompyuterga
+> qo'ysangiz, ikkalasi ham bulutga yozib, bir-birining ma'lumotini almashtiradi.
 
 ## 3. Turniketni kompyuterga ulash
 
@@ -135,5 +142,6 @@ pnpm test:unit       # tests/unit/desktop-core.test.ts — smenalar, sanash, bot
 | `electron/core.ts` | smenalar, sanash, statistika, xodimlar (SQLite) |
 | `electron/turnstile.ts` | USB adapter bilan aloqa (serial, avtomatik qayta ulanish) |
 | `electron/telegram.ts` | Telegram bot (long polling) va xabarlar navbati |
+| `electron/cloud.ts` | botni bulutga (Vercel `api/sync.ts` → `api/telegram-bot.ts`) ulash |
 | `src/services/desktopBackend.ts` | React UI → IPC |
 | `hardware/usb-adapter/` | Arduino dasturi |
