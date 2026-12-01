@@ -1,4 +1,4 @@
-import { Download, FilterX } from 'lucide-react';
+import { CalendarClock, Download, FilterX } from '@/components/ui/icons';
 import { useState } from 'react';
 import { backend, errorMessage } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
@@ -57,7 +57,7 @@ export default function Shifts() {
 
   return (
     <div>
-      <PageHeader title={t('Shifts')} description={t('Every shift ever worked. Records are permanent — completed shifts can never be edited or deleted.')}
+      <PageHeader icon={<CalendarClock />} accent="sky" title={t('Shifts')} description={t('Every shift ever worked. Records are permanent — completed shifts can never be edited or deleted.')}
         actions={
           <Button variant="secondary" icon={<Download className="h-4 w-4" />} disabled={!rows.length}
             onClick={() => downloadCsv(`shifts_${from || 'all'}_${to || 'now'}.csv`, toCsv(rows, shiftCsv()))}>

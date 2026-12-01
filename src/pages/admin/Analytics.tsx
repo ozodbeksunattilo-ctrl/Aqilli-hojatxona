@@ -1,4 +1,4 @@
-import { CalendarRange, TrendingUp, Trophy, Users } from 'lucide-react';
+import { CalendarRange, TrendingUp, Trophy, Users } from '@/components/ui/icons';
 import { useMemo, useState } from 'react';
 import { backend } from '@/services';
 import { useAsync } from '@/hooks/useAsync';

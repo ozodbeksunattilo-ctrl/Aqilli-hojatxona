@@ -7,39 +7,95 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "tsc -b --noEmit && tsc -p tsconfig.electron.json",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:db": "vitest run tests/db",
     "bootstrap": "tsx scripts/bootstrap.ts",
-    "simulate": "tsx hardware/simulator/cli.ts"
+    "simulate": "tsx hardware/simulator/cli.ts",
+    "build:electron": "node scripts/build-electron.mjs",
+    "desktop:dev": "node scripts/build-electron.mjs && concurrently -k -n vite,app \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env-shell VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "desktop": "vite build --base ./ && node scripts/build-electron.mjs && electron .",
+    "dist:win": "vite build --base ./ && node scripts/build-electron.mjs && electron-builder --win nsis --x64"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.4",
-    "clsx": "^2.1.1",
-    "framer-motion": "^11.18.2",
-    "lucide-react": "^0.475.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.0",
-    "recharts": "^2.15.1",
-    "tailwind-merge": "^2.6.0"
+    "serialport": "13.0.0"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "5.1.0",
+    "@fontsource/jetbrains-mono": "5.1.0",
+    "@phosphor-icons/react": "2.1.7",
+    "@supabase/supabase-js": "^2.49.4",
     "@types/node": "^22.13.0",
     "@types/pg": "^8.11.11",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "clsx": "^2.1.1",
+    "concurrently": "9.2.1",
+    "cross-env": "7.0.3",
     "dotenv": "^16.4.7",
+    "electron": "39.8.10",
+    "electron-builder": "26.0.12",
     "embedded-postgres": "17.6.0-beta.15",
+    "esbuild": "0.25.10",
+    "framer-motion": "^11.18.2",
+    "lucide-react": "^0.475.0",
     "pg": "^8.13.3",
     "postcss": "^8.5.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.0",
+    "recharts": "^2.15.1",
+    "tailwind-merge": "^2.6.0",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
     "typescript": "~5.7.3",
     "vite": "^6.1.0",
-    "vitest": "^3.0.5"
+    "vitest": "^3.0.5",
+    "wait-on": "8.0.4"
+  },
+  "description": "Smart Restroom — turnstile visitor counting, shifts and Telegram reports",
+  "author": "Smart Restroom",
+  "main": "dist-electron/main.cjs",
+  "build": {
+    "appId": "uz.smartrestroom.desktop",
+    "productName": "Smart Restroom",
+    "copyright": "Smart Restroom",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "!dist-electron/**/*.map",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/@serialport/**"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "artifactName": "SmartRestroom-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Smart Restroom",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

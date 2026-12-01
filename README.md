@@ -9,6 +9,10 @@ gets live dashboards, analytics, reports and Telegram notifications.
 * **Hardware** — ESP32 store-and-forward controller per turnstile ([docs/HARDWARE.md](docs/HARDWARE.md))
 * **Telegram** — notifications + admin bot commands, delivered through a transactional outbox
 
+> **Desktop app (cash-desk PC):** the same UI ships as a Windows app with a local SQLite
+> database, a USB turnstile adapter and a built-in Telegram admin bot — no server needed.
+> Setup, wiring and bot guide (Uzbek): [docs/DESKTOP.md](docs/DESKTOP.md). Build: `pnpm dist:win`.
+
 ```
  Turnstile ──► ESP32 (flash queue) ──HTTPS──► Edge Function turnstile-events
                                                    │  ingest_turnstile_event()  ← one transaction:

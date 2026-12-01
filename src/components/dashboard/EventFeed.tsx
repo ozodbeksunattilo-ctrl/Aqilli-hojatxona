@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Radio } from 'lucide-react';
+import { Radio } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { formatTimeSec, relativeTime } from '@/lib/format';
 import { useNow } from '@/hooks/useNow';

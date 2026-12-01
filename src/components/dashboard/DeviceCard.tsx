@@ -1,4 +1,4 @@
-import { Wifi, WifiOff } from 'lucide-react';
+import { Wifi, WifiOff } from '@/components/ui/icons';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { connectionLabelKey, connectionOf, connectionTone } from '@/lib/devices';

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info } from '@/components/ui/icons';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 type Kind = 'success' | 'error' | 'info';

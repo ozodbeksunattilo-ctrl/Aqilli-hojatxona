@@ -9,5 +9,5 @@ export const env = {
    * Local demo: no Supabase credentials → a self-contained in-browser backend
    * with seeded demo data. Never used when Supabase is configured.
    */
-  localDemo: !url || !anonKey || import.meta.env.VITE_LOCAL_DEMO === 'true',
+  localDemo: typeof window !== 'undefined' && window.desktop ? false : !url || !anonKey || import.meta.env.VITE_LOCAL_DEMO === 'true',
 };

@@ -1,11 +1,11 @@
-import { CalendarClock, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Activity, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock, Mars, Timer, User, Users, Venus } from '@/components/ui/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { formatDate, formatDuration, formatNumber, formatTime } from '@/lib/format';
 import { shiftSeconds, shiftVisitors } from '@/lib/shifts';
 import { useT } from '@/i18n/I18nProvider';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/misc';
+import { EmptyState, ThLabel } from '@/components/ui/misc';
 import { Skeleton } from '@/components/ui/Spinner';
 import type { Shift } from '@/types/domain';
 
@@ -108,14 +108,14 @@ export function ShiftsTable({ shifts, loading, showEmployee, actions, pageSize =
           <thead>
             <tr>
               <th className="w-10 text-right">#</th>
-              {showEmployee && <th>{t('Employee')}</th>}
-              <th>{t('Date')}</th>
-              <th>{t('Time')}</th>
-              <th className="!text-left">{t('Duration')}</th>
-              <th className={num}>{t('Men')}</th>
-              <th className={num}>{t('Women')}</th>
-              <th className={num}>{t('Total')}</th>
-              <th>{t('Status')}</th>
+              {showEmployee && <th><ThLabel icon={<User />}>{t('Employee')}</ThLabel></th>}
+              <th><ThLabel icon={<CalendarDays />}>{t('Date')}</ThLabel></th>
+              <th><ThLabel icon={<Clock />}>{t('Time')}</ThLabel></th>
+              <th className="!text-left"><ThLabel icon={<Timer />}>{t('Duration')}</ThLabel></th>
+              <th className={`${num} !text-male`}><ThLabel icon={<Mars />}>{t('Men')}</ThLabel></th>
+              <th className={`${num} !text-female`}><ThLabel icon={<Venus />}>{t('Women')}</ThLabel></th>
+              <th className={num}><ThLabel icon={<Users />}>{t('Total')}</ThLabel></th>
+              <th><ThLabel icon={<Activity />}>{t('Status')}</ThLabel></th>
               {actions && <th />}
             </tr>
           </thead>

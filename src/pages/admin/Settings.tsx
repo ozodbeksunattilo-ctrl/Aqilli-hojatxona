@@ -1,6 +1,9 @@
-import { Bell, Building2, Monitor, Moon, Palette, RadioTower, Send, Sun, Users } from 'lucide-react';
+import { Bell, Building2, Monitor, Moon, Palette, RadioTower, Send, Settings as SettingsIcon, Sun, Users } from '@/components/ui/icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { backend, errorMessage } from '@/services';
+import { backend, desktop, errorMessage } from '@/services';
+import { SystemPanel } from '@/components/desktop/SystemPanel';
+import { TelegramPanel } from '@/components/desktop/TelegramPanel';
+import { TurnstilePanel } from '@/components/desktop/TurnstilePanel';
 import { useAsync } from '@/hooks/useAsync';
 import { useSettings } from '@/hooks/useSettings';
 import { useTheme, type ThemePref } from '@/hooks/useTheme';
@@ -35,7 +38,8 @@ export default function SettingsPage() {
   const [draft, setDraft] = useState<SettingsT | null>(null);
   const [ids, setIds] = useState('');
   const [saving, setSaving] = useState(false);
-  const telegram = useAsync(() => backend.telegramStatus().catch(() => null), []);
+  const devices = useAsync(() => (desktop ? backend.listDevices() : Promise.resolve([])), [], { live: ['devices'] });
+  const telegram = useAsync(() => (desktop ? Promise.resolve(null) : backend.telegramStatus().catch(() => null)), []);
 
   useEffect(() => {
     if (settings.data && !draft) {
@@ -84,7 +88,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('Settings')} description={t('Business profile, operating rules, integrations and appearance.')} />
+      <PageHeader icon={<SettingsIcon />} accent="amber" title={t('Settings')} description={t('Business profile, operating rules, integrations and appearance.')} />
       {settings.error && <ErrorNote message={settings.error} />}
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -109,6 +113,7 @@ export default function SettingsPage() {
           <p className="mt-2 text-xs text-subtle">{t('Employees can never be on two shifts at once, and completed shifts are permanently locked.')}</p>
         </Section>
 
+        {desktop ? <TurnstilePanel devices={devices.data ?? []} /> : (
         <Section icon={<RadioTower className="h-4 w-4" />} title={t('Devices')} subtitle={t('Connection monitoring')}
           footer={<Button loading={saving} onClick={() => save({ device_offline_after_seconds: draft.device_offline_after_seconds }, t('Device settings'))}>{t('Save')}</Button>}>
           <Field label={t('Mark a turnstile offline after (seconds without contact)')} hint={t('Controllers send a heartbeat every 30 seconds. Recommended: 90.')}>
@@ -116,7 +121,9 @@ export default function SettingsPage() {
               onChange={(e) => set('device_offline_after_seconds', Number(e.target.value))} />
           </Field>
         </Section>
+        )}
 
+        {desktop ? <TelegramPanel settings={draft} onSaved={(next) => { setDraft(next); setIds(next.telegram_admin_ids.join(', ')); }} /> : (
         <Section icon={<Send className="h-4 w-4" />} title={t('Telegram')} subtitle={t('Notifications and admin bot commands')}
           footer={<>
             <Button variant="secondary" onClick={testTelegram}>{t('Send test')}</Button>
@@ -137,6 +144,7 @@ export default function SettingsPage() {
           </Field>
           <p className="mt-3 text-xs text-subtle">{t('The bot token is stored only as a server secret (Supabase Edge Function) and is never sent to the browser.')}</p>
         </Section>
+        )}
 
         <Section icon={<Bell className="h-4 w-4" />} title={t('Notifications')} subtitle={t('What gets sent to Telegram')}
           footer={<Button loading={saving} onClick={() => save({
@@ -154,6 +162,8 @@ export default function SettingsPage() {
             </Select>
           </Field>
         </Section>
+
+        {desktop && <SystemPanel />}
 
         <Section icon={<Palette className="h-4 w-4" />} title={t('Appearance')} subtitle={t('Saved on this device')}>
           <div className="grid grid-cols-3 gap-3">

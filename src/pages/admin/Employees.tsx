@@ -1,4 +1,4 @@
-import { KeyRound, MoreHorizontal, Pencil, Power, UserPlus, Users } from 'lucide-react';
+import { Activity, CalendarCheck, CalendarDays, KeyRound, MoreHorizontal, Pencil, Power, ShieldCheck, Timer, TrendingUp, User, UserPlus, Users } from '@/components/ui/icons';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { backend, errorMessage } from '@/services';
@@ -13,7 +13,7 @@ import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Spinner';
 import { useToast } from '@/components/ui/Toast';
-import { EmptyState, ErrorNote, PageHeader } from '@/components/ui/misc';
+import { EmptyState, ErrorNote, PageHeader, ThLabel } from '@/components/ui/misc';
 import type { EmployeePerformance, Profile } from '@/types/domain';
 
 type Dialog =
@@ -106,7 +106,7 @@ export default function Employees() {
 
   return (
     <div>
-      <PageHeader title={t('Employees')} description={t('Accounts, access and 30-day performance.')}
+      <PageHeader icon={<Users />} accent="emerald" title={t('Employees')} description={t('Accounts, access and 30-day performance.')}
         actions={<Button icon={<UserPlus className="h-4 w-4" />} onClick={() => open({ kind: 'create' })}>{t('Add employee')}</Button>} />
       {users.error && <ErrorNote message={users.error} className="mb-4" />}
 
@@ -120,9 +120,14 @@ export default function Employees() {
             <table className="table-base">
               <thead>
                 <tr>
-                  <th>{t('Name')}</th><th>{t('Role')}</th><th>{t('Status')}</th>
-                  <th className="text-right">{t('Shifts (30d)')}</th><th className="text-right">{t('Visitors (30d)')}</th>
-                  <th className="text-right">{t('Hours')}</th><th className="text-right">{t('Visitors / h')}</th><th>{t('Since')}</th><th />
+                  <th><ThLabel icon={<User />}>{t('Name')}</ThLabel></th>
+                  <th><ThLabel icon={<ShieldCheck />}>{t('Role')}</ThLabel></th>
+                  <th><ThLabel icon={<Activity />}>{t('Status')}</ThLabel></th>
+                  <th className="!text-right"><ThLabel icon={<CalendarCheck />}>{t('Shifts (30d)')}</ThLabel></th>
+                  <th className="!text-right"><ThLabel icon={<Users />}>{t('Visitors (30d)')}</ThLabel></th>
+                  <th className="!text-right"><ThLabel icon={<Timer />}>{t('Hours')}</ThLabel></th>
+                  <th className="!text-right"><ThLabel icon={<TrendingUp />}>{t('Visitors / h')}</ThLabel></th>
+                  <th><ThLabel icon={<CalendarDays />}>{t('Since')}</ThLabel></th><th />
                 </tr>
               </thead>
               <tbody>
@@ -132,14 +137,14 @@ export default function Employees() {
                     <tr key={u.id} className={cn(!u.is_active && 'opacity-60')}>
                       <td>
                         <div className="flex items-center gap-3">
-                          <div className="grid h-9 w-9 place-items-center rounded-full bg-elevated text-sm font-semibold">{u.full_name.slice(0, 1)}</div>
+                          <div className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white shadow-[0_4px_12px_-4px_rgb(var(--brand)/0.7)]', u.role === 'admin' ? 'bg-gradient-to-br from-amber-400 to-orange-600' : 'bg-gradient-to-br from-brand to-female')}>{u.full_name.slice(0, 1)}</div>
                           <div>
                             <div className="font-medium">{u.full_name}</div>
                             <div className="text-xs text-subtle">@{u.username}</div>
                           </div>
                         </div>
                       </td>
-                      <td><Badge tone={u.role === 'admin' ? 'brand' : 'neutral'}>{u.role === 'admin' ? t('Administrator') : t('Employee')}</Badge></td>
+                      <td><Badge tone={u.role === 'admin' ? 'brand' : 'neutral'}>{u.role === 'admin' ? <ShieldCheck className="h-3.5 w-3.5" /> : <User className="h-3.5 w-3.5" />}{u.role === 'admin' ? t('Administrator') : t('Employee')}</Badge></td>
                       <td>
                         {!u.is_active ? <Badge tone="danger">{t('Deactivated')}</Badge>
                           : onShift.has(u.id) ? <Badge tone="ok" dot>{t('On shift')}</Badge>

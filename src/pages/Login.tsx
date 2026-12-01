@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, User, Zap } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, User, Zap } from '@/components/ui/icons';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from '@/auth/AuthProvider';
@@ -9,7 +9,7 @@ import { ErrorNote } from '@/components/ui/misc';
 import { Logo, Wordmark } from '@/components/layout/Logo';
 import { FullScreenLoader } from '@/components/layout/FullScreenLoader';
 import { env } from '@/config/env';
-import { errorMessage } from '@/services';
+import { desktop, errorMessage } from '@/services';
 import { formatNumber } from '@/lib/format';
 import { useT } from '@/i18n/I18nProvider';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
@@ -21,24 +21,17 @@ const DEMO_ACCOUNTS = [
   { username: 'dilnoza', password: 'dilnoza123', role: 'Employee', name: 'Dilnoza' },
 ];
 
-/** Decorative live counter on the brand panel. */
+/** Decorative counter on the brand panel. Shows zeros: real counts are only visible after sign-in. */
 function Showcase() {
   const t = useT();
-  const [m, setM] = useState(412);
-  const [f, setF] = useState(287);
-  useEffect(() => {
-    const t = setInterval(() => (Math.random() > 0.42 ? setM((x) => x + 1) : setF((x) => x + 1)), 1600);
-    return () => clearInterval(t);
-  }, []);
+  const m = 0;
+  const f = 0;
   return (
     <div className="relative mx-auto w-full max-w-md">
       <div className="absolute -inset-8 rounded-[40px] bg-brand/20 blur-3xl" />
       <div className="card relative border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl">
         <div className="mb-5 flex items-center justify-between">
           <span className="text-xs font-medium uppercase tracking-[0.18em] text-white/50">{t('Live · current shift')}</span>
-          <span className="flex items-center gap-1.5 text-xs text-emerald-300">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" /> {t('2 turnstiles online')}
-          </span>
         </div>
         <div className="grid grid-cols-2 gap-3">
           {[
@@ -51,12 +44,6 @@ function Showcase() {
                 {formatNumber(c.value)}
               </motion.div>
             </div>
-          ))}
-        </div>
-        <div className="mt-4 flex items-end gap-1">
-          {[30, 45, 38, 60, 72, 55, 80, 68, 90, 74, 62, 84, 70, 95].map((h, i) => (
-            <motion.div key={i} className="flex-1 rounded-sm bg-gradient-to-t from-brand/40 to-brand"
-              initial={{ height: 0 }} animate={{ height: h * 0.6 }} transition={{ delay: 0.3 + i * 0.04, duration: 0.6, ease: [0.16, 1, 0.3, 1] }} />
           ))}
         </div>
       </div>
@@ -74,6 +61,10 @@ export function LoginPage() {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [firstRun, setFirstRun] = useState(false);
+  useEffect(() => {
+    desktop?.defaultAdminPassword().then(setFirstRun).catch(() => {});
+  }, []);
 
   if (!ready) return <FullScreenLoader />;
   if (profile) return <Navigate to={homeFor(profile.role)} replace />;
@@ -154,6 +145,13 @@ export function LoginPage() {
               {!loading && <span key="label" className="inline-flex items-center gap-2">{t('Continue')} <ArrowRight className="h-4 w-4" /></span>}
             </Button>
           </form>
+
+          {firstRun && (
+            <div className="mt-8 rounded-2xl border border-dashed p-4 text-[13px] text-muted">
+              <div className="label mb-2">{t('First start')}</div>
+              {t('Sign in as')} <b className="notranslate">admin</b> / <b className="notranslate">admin123</b>. {t('Then change the password in Employees → Reset password.')}
+            </div>
+          )}
 
           {env.localDemo && (
             <div className="mt-8 rounded-2xl border border-dashed p-4">

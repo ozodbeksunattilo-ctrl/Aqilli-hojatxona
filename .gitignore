@@ -9,3 +9,7 @@ supabase/.branches
 .DS_Store
 .sim-queue-*.json
 .vercel
+
+# desktop app
+dist-electron
+release

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Activity, Clock, Play, Square, Timer, Users } from 'lucide-react';
+import { Activity, Clock, Play, Square, Timer, Users } from '@/components/ui/icons';
 import { useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { backend, errorMessage } from '@/services';

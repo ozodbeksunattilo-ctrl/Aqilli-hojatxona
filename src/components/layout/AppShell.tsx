@@ -1,20 +1,17 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  BarChart3,
   CalendarClock,
-  FileText,
   History,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
-  RadioTower,
   Settings as SettingsIcon,
   Sun,
   Users,
   X,
-  type LucideIcon,
-} from 'lucide-react';
+  type AppIcon,
+} from '@/components/ui/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -33,23 +30,22 @@ import { Wordmark } from './Logo';
 interface NavItem {
   to: string;
   label: string;
-  icon: LucideIcon;
+  icon: AppIcon;
+  /** icon-tile colour class */
+  tone: string;
   end?: boolean;
 }
 
 const ADMIN_NAV: NavItem[] = [
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/admin/shifts', label: 'Shifts', icon: CalendarClock },
-  { to: '/admin/employees', label: 'Employees', icon: Users },
-  { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/admin/reports', label: 'Reports', icon: FileText },
-  { to: '/admin/devices', label: 'Devices', icon: RadioTower },
-  { to: '/admin/settings', label: 'Settings', icon: SettingsIcon },
+  { to: '/admin', label: 'Overview', icon: LayoutDashboard, tone: 'tone-violet', end: true },
+  { to: '/admin/shifts', label: 'Shifts', icon: CalendarClock, tone: 'tone-sky' },
+  { to: '/admin/employees', label: 'Employees', icon: Users, tone: 'tone-emerald' },
+  { to: '/admin/settings', label: 'Settings', icon: SettingsIcon, tone: 'tone-amber' },
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
-  { to: '/employee', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/employee/shifts', label: 'My shifts', icon: History },
+  { to: '/employee', label: 'Dashboard', icon: LayoutDashboard, tone: 'tone-violet', end: true },
+  { to: '/employee/shifts', label: 'My shifts', icon: History, tone: 'tone-sky' },
 ];
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -72,11 +68,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <div className="label px-6 pb-2">{profile?.role === 'admin' ? t('Administration') : t('Workspace')}</div>
       <nav className="flex-1 space-y-0.5 px-3">
-        {items.map(({ to, label, icon: Icon, end }) => (
+        {items.map(({ to, label, icon: Icon, tone, end }) => (
           <NavLink key={to} to={to} end={end} onClick={onNavigate}
             className={({ isActive }) => cn(
-              'group relative flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-              isActive ? 'text-fg' : 'text-subtle hover:bg-elevated/70 hover:text-fg',
+              'group relative flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-[14.5px] font-medium transition-colors',
+              isActive ? 'text-fg' : 'text-muted hover:bg-elevated/70 hover:text-fg',
             )}>
             {({ isActive }) => (
               <>
@@ -85,9 +81,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     transition={{ type: 'spring', stiffness: 500, damping: 40 }} />
                 )}
                 {isActive && <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand" />}
-                <span className={cn('relative grid h-8 w-8 shrink-0 place-items-center rounded-[10px] transition-colors',
-                  isActive ? 'icon-tile tone-brand' : 'text-subtle group-hover:bg-elevated group-hover:text-fg')}>
-                  <Icon className="h-[17px] w-[17px]" strokeWidth={1.85} />
+                <span className={cn('icon-tile h-9 w-9 rounded-[11px] transition-[filter]', tone, !isActive && 'is-muted')}>
+                  <Icon className="h-[19px] w-[19px]" />
                 </span>
                 <span className="relative truncate">{t(label)}</span>
               </>

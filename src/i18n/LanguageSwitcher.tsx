@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Languages } from 'lucide-react';
+import { Check, ChevronDown, Languages } from '@/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { LOCALES, LOCALE_META, useI18n, useT } from '@/i18n';

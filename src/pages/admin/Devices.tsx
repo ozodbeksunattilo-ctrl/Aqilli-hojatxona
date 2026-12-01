@@ -1,6 +1,7 @@
-import { Check, Copy, KeyRound, ScrollText, Wrench } from 'lucide-react';
+import { Check, Copy, KeyRound, ScrollText, Wrench } from '@/components/ui/icons';
 import { useState } from 'react';
-import { backend, errorMessage } from '@/services';
+import { backend, desktop, errorMessage } from '@/services';
+import { TurnstilePanel } from '@/components/desktop/TurnstilePanel';
 import { useAsync } from '@/hooks/useAsync';
 import { useNow } from '@/hooks/useNow';
 import { useSettings } from '@/hooks/useSettings';
@@ -92,17 +93,22 @@ export default function Devices() {
                 <option value="maintenance">{t('Maintenance')}</option>
                 <option value="disabled">{t('Disabled')}</option>
               </Select>
-              <Button variant="secondary" size="sm" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setRotate(d)}>
-                {d.token_rotated_at ? t('Rotate token') : t('Provision token')}
-              </Button>
-              <span className="ml-auto text-[11px] text-subtle">
-                {d.token_rotated_at ? `${t('Token set')} ${relativeTime(d.token_rotated_at)}` : t('No token yet — device cannot connect')}
-              </span>
+              {!desktop && (
+                <>
+                  <Button variant="secondary" size="sm" icon={<KeyRound className="h-3.5 w-3.5" />} onClick={() => setRotate(d)}>
+                    {d.token_rotated_at ? t('Rotate token') : t('Provision token')}
+                  </Button>
+                  <span className="ml-auto text-[11px] text-subtle">
+                    {d.token_rotated_at ? `${t('Token set')} ${relativeTime(d.token_rotated_at)}` : t('No token yet — device cannot connect')}
+                  </span>
+                </>
+              )}
             </div>
           </DeviceCard>
         ))}
       </div>
 
+      {desktop ? <TurnstilePanel devices={devices.data ?? []} /> : (
       <Card>
         <CardHeader title={t('Hardware integration')} subtitle={t('Controller → backend contract')} icon={<Wrench className="h-4 w-4" />} />
         <CardBody className="space-y-4 text-sm">
@@ -126,6 +132,7 @@ export default function Devices() {
           <p className="text-xs text-subtle">{t('Wiring, firmware and on-site verification checklist: {a} and {b}.', { a: 'docs/HARDWARE.md', b: 'hardware/esp32-turnstile' })}</p>
         </CardBody>
       </Card>
+      )}
 
       <Card className="overflow-hidden">
         <CardHeader title={t('Hardware event log')} subtitle={t('Every authenticated message except heartbeats')} icon={<ScrollText className="h-4 w-4" />}

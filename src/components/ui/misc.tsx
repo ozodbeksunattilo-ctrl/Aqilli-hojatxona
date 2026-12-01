@@ -40,7 +40,13 @@ const accents = {
   ok: 'tone-ok',
   warn: 'tone-warn',
   neutral: 'tone-neutral',
+  sky: 'tone-sky',
+  violet: 'tone-violet',
+  amber: 'tone-amber',
+  emerald: 'tone-emerald',
+  rose: 'tone-rose',
 };
+export type Accent = keyof typeof accents;
 
 export function StatCard({ label, value, icon, accent = 'neutral', hint, index = 0 }: {
   label: string;
@@ -54,7 +60,7 @@ export function StatCard({ label, value, icon, accent = 'neutral', hint, index =
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.04, duration: 0.35 }} className="card p-5">
       <div className="flex items-center justify-between">
         <span className="label">{label}</span>
-        <span className={cn('icon-tile h-10 w-10 rounded-xl [&_svg]:h-[19px] [&_svg]:w-[19px]', accents[accent])}>{icon}</span>
+        <span className={cn('icon-tile h-11 w-11 rounded-[14px] [&_svg]:h-[22px] [&_svg]:w-[22px]', accents[accent])}>{icon}</span>
       </div>
       <div className="mt-3 text-[28px] font-semibold leading-none tracking-tight tabular notranslate">
         {value === undefined ? <Skeleton className="h-7 w-20" /> : typeof value === 'number' ? <AnimatedNumber value={value} /> : value}
@@ -64,14 +70,32 @@ export function StatCard({ label, value, icon, accent = 'neutral', hint, index =
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, description, actions, icon, accent = 'brand' }: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  icon?: ReactNode;
+  accent?: Accent;
+}) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-subtle">{description}</p>}
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-4">
+        {icon && <span className={cn('icon-tile h-14 w-14 rounded-[18px] [&_svg]:h-7 [&_svg]:w-7', accents[accent])}>{icon}</span>}
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>
+          {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
+  );
+}
+
+/** Table header cell content with a small leading icon. */
+export function ThLabel({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 [&_svg]:h-[15px] [&_svg]:w-[15px] [&_svg]:shrink-0 [&_svg]:opacity-80">
+      {icon}{children}
+    </span>
   );
 }

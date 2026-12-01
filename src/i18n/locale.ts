@@ -14,6 +14,8 @@ function detect(): Locale {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'uz' || saved === 'uz-cyrl' || saved === 'ru') return saved;
+    // Cash-desk PCs often run a Russian Windows; the desktop app still starts in Uzbek.
+    if ((window as { desktop?: unknown }).desktop) return 'uz';
     const nav = navigator.language.toLowerCase();
     if (nav.startsWith('ru')) return 'ru';
     if (nav.startsWith('uz') && (nav.includes('cyrl') || nav.includes('кир'))) return 'uz-cyrl';

@@ -11,9 +11,6 @@ import { NotFound } from './pages/NotFound';
 const Overview = lazy(() => import('./pages/admin/Overview'));
 const Shifts = lazy(() => import('./pages/admin/Shifts'));
 const Employees = lazy(() => import('./pages/admin/Employees'));
-const Analytics = lazy(() => import('./pages/admin/Analytics'));
-const Reports = lazy(() => import('./pages/admin/Reports'));
-const Devices = lazy(() => import('./pages/admin/Devices'));
 const SettingsPage = lazy(() => import('./pages/admin/Settings'));
 
 function Home() {
@@ -36,9 +33,6 @@ export function App() {
           ['/admin', Overview],
           ['/admin/shifts', Shifts],
           ['/admin/employees', Employees],
-          ['/admin/analytics', Analytics],
-          ['/admin/reports', Reports],
-          ['/admin/devices', Devices],
           ['/admin/settings', SettingsPage],
         ].map(([path, Page]) => {
           const C = Page as React.ComponentType;

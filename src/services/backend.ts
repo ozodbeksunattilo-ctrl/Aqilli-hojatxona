@@ -20,10 +20,11 @@ export type LiveTopic = 'events' | 'shifts' | 'devices' | 'settings';
 /**
  * Everything the UI needs from the server. Two implementations:
  *  - SupabaseBackend: production (Postgres + RLS + RPC + Realtime + Edge Functions)
+ *  - DesktopBackend: the Electron cash-desk app (local SQLite, USB turnstile, Telegram bot)
  *  - DemoBackend: self-contained in-browser demo used when Supabase is not configured
  */
 export interface Backend {
-  readonly kind: 'supabase' | 'demo';
+  readonly kind: 'supabase' | 'demo' | 'desktop';
 
   // auth
   signIn(username: string, password: string): Promise<Profile>;

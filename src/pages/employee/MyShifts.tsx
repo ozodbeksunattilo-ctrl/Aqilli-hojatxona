@@ -1,3 +1,4 @@
+import { History } from '@/components/ui/icons';
 import { useAuth } from '@/auth/AuthProvider';
 import { backend } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
@@ -17,7 +18,7 @@ export function MyShifts() {
 
   return (
     <div>
-      <PageHeader title={t('My shifts')} description={t('Your complete shift history. Completed shifts are permanent and cannot be edited.')} />
+      <PageHeader icon={<History />} accent="sky" title={t('My shifts')} description={t('Your complete shift history. Completed shifts are permanent and cannot be edited.')} />
       {error && <ErrorNote message={error} className="mb-4" />}
       <Card className="overflow-hidden">
         <ShiftsTable shifts={data} loading={loading} />

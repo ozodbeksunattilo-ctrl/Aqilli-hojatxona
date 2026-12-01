@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Mars, Venus } from 'lucide-react';
+import { Mars, Venus } from '@/components/ui/icons';
 import {
   Area,
   AreaChart,
