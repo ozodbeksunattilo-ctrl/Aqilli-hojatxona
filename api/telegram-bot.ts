@@ -43,6 +43,13 @@ async function handle(req: Request): Promise<Response> {
         });
       } else if (a.type === 'answer') {
         await tg(token, 'answerCallbackQuery', { callback_query_id: a.callbackId, text: a.text, show_alert: a.alert });
+      } else if (a.type === 'add_admin') {
+        // Effective at once here; the PC stores it on its next upload, the website gets it for its own notifications.
+        await db.from('bot_cloud_inbox').insert({ kind: 'command', payload: { type: 'add_admin', userId: a.userId, by: a.by, at: new Date().toISOString() } });
+        await db.from('bot_cloud').update({ snapshot: { ...snap, admins: [...new Set([...snap.admins, a.userId])] } }).eq('id', 1);
+        const { data: web } = await db.from('app_settings').select('telegram_admin_ids').eq('id', 1).maybeSingle();
+        const ids = ((web?.telegram_admin_ids as number[] | null) ?? []).map(Number);
+        if (web && !ids.includes(a.userId)) await db.from('app_settings').update({ telegram_admin_ids: [...ids, a.userId] }).eq('id', 1);
       } else if (a.type === 'close_shift') {
         if (stale) {
           await tg(token, 'answerCallbackQuery', {

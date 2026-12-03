@@ -23,6 +23,9 @@ export async function sha256hex(text: string) {
 /** Telegram's webhook secret header value, derived from the stored sync key hash. */
 export const webhookSecret = async (syncKeyHash: string) => (await sha256hex(`telegram:${syncKeyHash}`)).slice(0, 48);
 
+/** Default x-dispatch-secret for /api/telegram-dispatch (stored in app_private.config on the database side). */
+export const dispatchSecret = async (syncKeyHash: string) => (await sha256hex(`dispatch:${syncKeyHash}`)).slice(0, 48);
+
 export async function tg<T = unknown>(token: string, method: string, body: Record<string, unknown>): Promise<T> {
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',

@@ -539,6 +539,7 @@ export class TelegramBot {
         else if (a.type === 'send') await this.send(a.chatId, a.text, a.markup ? { reply_markup: a.markup } : {});
         // The button spinner is stopped in parallel with the reply instead of before it.
         else if (a.type === 'answer') void this.call('answerCallbackQuery', { callback_query_id: a.callbackId, text: a.text, show_alert: a.alert }).catch(() => {});
+        else if (a.type === 'add_admin') this.core.addTelegramAdmin(a.userId, a.by);
         else if (a.type === 'close_shift') {
           let toast: string;
           try {

@@ -22,7 +22,7 @@ const FALLBACK_MS = 2 * 60_000;
 interface SyncReply {
   ok?: boolean;
   error?: string;
-  commands?: { type: string; shiftId: string; by: number }[];
+  commands?: { type: string; shiftId?: string; userId?: number; by: number }[];
   contacts?: (TgUser & { last_seen?: string })[];
 }
 
@@ -69,11 +69,11 @@ export class CloudSync {
       this.error = null;
       for (const c of reply.contacts ?? []) this.bot.remember(c, c.last_seen);
       for (const cmd of reply.commands ?? []) {
-        if (cmd.type !== 'close_shift') continue;
         try {
-          this.bot.closeShiftFromBot(cmd.shiftId, cmd.by);
+          if (cmd.type === 'close_shift' && cmd.shiftId) this.bot.closeShiftFromBot(cmd.shiftId, cmd.by);
+          else if (cmd.type === 'add_admin' && cmd.userId) this.core.addTelegramAdmin(cmd.userId, cmd.by);
         } catch (e) {
-          console.error('[cloud] close_shift failed', e);
+          console.error('[cloud]', cmd.type, 'failed', e);
         }
       }
       if (!this.bot.cloudMode) {

@@ -542,6 +542,15 @@ export class Core extends EventEmitter<CoreEvents> {
     return next;
   }
 
+  /** A bot admin added another admin with /admin <id> (polling here, or relayed by the cloud). */
+  addTelegramAdmin(id: number, by: number) {
+    const s = this.settings();
+    if (!Number.isSafeInteger(id) || id <= 0 || s.telegram_admin_ids.includes(id)) return;
+    this.setKv('settings', { ...s, telegram_admin_ids: [...s.telegram_admin_ids, id] });
+    this.log(null, 'telegram.admin_added', { id, by: `telegram:${by}` });
+    this.live('settings');
+  }
+
   setHardware(me: Profile, patch: Partial<HardwareConfig>) {
     const next = { ...this.hardware(), ...patch };
     if (!['serial', 'simulator', 'off'].includes(next.mode)) throw new AppError('Noto‘g‘ri rejim');

@@ -35,6 +35,7 @@ export type BotAction =
   | { type: 'send'; chatId: number; text: string; markup?: unknown }
   | { type: 'answer'; callbackId: string; text?: string; alert?: boolean }
   | { type: 'close_shift'; shiftId: string; by: number; callbackId: string }
+  | { type: 'add_admin'; userId: number; by: number }
   | { type: 'contact'; user: TgUser };
 
 export const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
@@ -94,7 +95,8 @@ export function noAccessText(id: number) {
     '⛔️ <b>Sizda ruxsat yo‘q</b>',
     '',
     `Sizning Telegram ID: <code>${id}</code>`,
-    'Admin dasturda <b>Sozlamalar → Telegram</b> bo‘limida sizni “Admin qilish” tugmasi bilan qo‘shishi kerak.',
+    'Shu ID ni adminga yuboring — u botga <code>/admin ID</code> yozib sizni qo‘shadi',
+    '(yoki dasturda <b>Sozlamalar → Telegram</b> → “Admin qilish”).',
   ].join('\n');
 }
 
@@ -154,7 +156,31 @@ export function route(u: TgUpdate, snap: BotSnapshot, now = Date.now()): BotActi
         '',
         'Smena ochilganda va yopilganda xabar o‘zi keladi.',
         '⌨️ belgisi bilan tugmalarni ochib-yopasiz.',
+        '👤 Yangi admin qo‘shish: <code>/admin ID</code>',
       ].join('\n'), BAR)];
+    case '/admin':
+    case '/admins': {
+      const arg = text.split(/\s+/)[1] ?? '';
+      if (!arg) {
+        return [...out, send(chat, [
+          '👤 <b>Bot adminlari</b>',
+          ...snap.admins.map((id) => `• <code>${id}</code>${id === m.from!.id ? ' (siz)' : ''}`),
+          '',
+          'Yangi admin qo‘shish:',
+          '1. U odam botga /start yozsin — bot unga Telegram ID sini ko‘rsatadi.',
+          '2. Shu ID ni bu yerga yozing: <code>/admin 123456789</code>',
+        ].join('\n'), BAR)];
+      }
+      const id = Number(arg);
+      if (!/^\d{5,15}$/.test(arg) || !Number.isSafeInteger(id)) {
+        return [...out, send(chat, 'ID faqat raqamlardan iborat bo‘ladi. Masalan: <code>/admin 123456789</code>', BAR)];
+      }
+      if (snap.admins.includes(id)) return [...out, send(chat, `<code>${id}</code> allaqachon admin.`, BAR)];
+      return [...out, { type: 'add_admin', userId: id, by: m.from.id }, send(chat, [
+        `✅ <code>${id}</code> admin qilindi.`,
+        'Endi u botga /start yozsin — hisobotlar va smena xabarlari unga ham keladi.',
+      ].join('\n'), BAR)];
+    }
     case BTN.today:
     case '/bugun':
     case '/today':

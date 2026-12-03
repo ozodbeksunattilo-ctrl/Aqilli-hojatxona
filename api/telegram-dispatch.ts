@@ -5,9 +5,10 @@
  * admin chat. Triggered by pg_net on insert and by pg_cron every minute (supabase/setup/production.sql), so a
  * Telegram outage only delays messages — it never loses them.
  *
- *   Dispatcher:  header `x-dispatch-secret: <DISPATCH_SECRET>`
+ *   Dispatcher:  header `x-dispatch-secret: <DISPATCH_SECRET>` (default: derived from bot_cloud, see dispatchSecret)
  *   Admin UI:    { "action": "status" | "test" } with the admin's JWT
  */
+import { dispatchSecret, loadCloud } from './_lib/cloud.js';
 import { corsHeaders, json, safeEqual } from './_lib/http.js';
 import { env, serviceClient, telegramAdminIds, userClient } from './_lib/supabase.js';
 import { renderNotification, sendTelegramMessage } from './_lib/telegram.js';
@@ -15,8 +16,10 @@ import { renderNotification, sendTelegramMessage } from './_lib/telegram.js';
 async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   const db = serviceClient();
-  const token = env('TELEGRAM_BOT_TOKEN');
-  const secret = env('DISPATCH_SECRET') || '';
+  // Without its own env vars the website reuses the desktop bot set up in bot_cloud (api/sync.ts).
+  const cloud = await loadCloud(db).catch(() => null);
+  const token = env('TELEGRAM_BOT_TOKEN') || cloud?.bot_token || '';
+  const secret = env('DISPATCH_SECRET') || (cloud ? await dispatchSecret(cloud.sync_key_hash) : '');
   const body = await req.json().catch(() => ({}));
 
   if (body?.action === 'status' || body?.action === 'test') {
