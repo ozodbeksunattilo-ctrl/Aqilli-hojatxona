@@ -55,8 +55,8 @@ export const DEFAULT_SETTINGS: Settings = {
   daily_report_hour: 23,
 };
 
-/** Telegram user IDs of the owner, made bot admins on the first start. */
-export const OWNER_TELEGRAM_IDS = [6148632963];
+/** Shift accounts created on the first start (one per daily shift). Passwords are changed in Xodimlar. */
+export const DEFAULT_SHIFT_ACCOUNTS = [1, 2, 3].map((n) => ({ username: `smena${n}`, full_name: `${n}-smena`, password: 'smena123' }));
 
 export const DEFAULT_HARDWARE: HardwareConfig = { mode: 'serial', port: 'auto', baud: 115200 };
 
@@ -98,15 +98,11 @@ export class Core extends EventEmitter<CoreEvents> {
   private seed() {
     const users = (this.db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n;
     if (users === 0) {
-      // First start: one administrator. The password must be changed in Xodimlar → Parolni tiklash.
-      this.db.prepare('INSERT INTO users (id, username, full_name, role, is_active, password_hash, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
-        .run(randomUUID(), 'admin', 'Administrator', 'admin', hashPassword('admin123'), nowIso());
-    }
-    if (!this.getKv('owner_admins_seeded', false)) {
-      // The owner is a Telegram bot admin from the first start (can be removed in Sozlamalar → Telegram).
-      const s = this.settings();
-      this.setKv('settings', { ...s, telegram_admin_ids: [...new Set([...s.telegram_admin_ids, ...OWNER_TELEGRAM_IDS])] });
-      this.setKv('owner_admins_seeded', true);
+      // First start: one administrator and the three shift accounts. Passwords are changed in Xodimlar → Parolni tiklash.
+      // Telegram bot admins are added by the buyer (Sozlamalar → Telegram → «Admin qilish»), none are built in.
+      const ins = this.db.prepare('INSERT INTO users (id, username, full_name, role, is_active, password_hash, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)');
+      ins.run(randomUUID(), 'admin', 'Administrator', 'admin', hashPassword('admin123'), nowIso());
+      for (const a of DEFAULT_SHIFT_ACCOUNTS) ins.run(randomUUID(), a.username, a.full_name, 'employee', hashPassword(a.password), nowIso());
     }
     const devices = (this.db.prepare('SELECT COUNT(*) AS n FROM devices').get() as { n: number }).n;
     if (devices === 0) {

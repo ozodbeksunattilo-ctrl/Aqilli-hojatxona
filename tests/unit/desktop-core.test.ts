@@ -93,9 +93,16 @@ describe('desktop core', () => {
   });
 });
 
-describe('owner admin', () => {
-  it('makes the owner a Telegram bot admin on first start', () => {
+describe('first start', () => {
+  it('creates one admin and three shift accounts, with no built-in Telegram admins', () => {
     const core = new Core(openDatabase(':memory:'));
-    expect(core.settings().telegram_admin_ids).toContain(6148632963);
+    const users = core.db.prepare('SELECT username, role FROM users ORDER BY username').all();
+    expect(users).toEqual([
+      { username: 'admin', role: 'admin' },
+      { username: 'smena1', role: 'employee' },
+      { username: 'smena2', role: 'employee' },
+      { username: 'smena3', role: 'employee' },
+    ]);
+    expect(core.settings().telegram_admin_ids).toEqual([]);
   });
 });

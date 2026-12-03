@@ -15,9 +15,12 @@ hamma narsani ko'radi va xabar oladi.
 ## 1. O'rnatish
 
 1. `release/SmartRestroom-Setup-1.0.0.exe` faylini kassa kompyuteriga ko'chiring va ishga tushiring.
-2. Birinchi kirish: login **admin**, parol **admin123**.
-   Darhol **Xodimlar → Administrator → Parolni tiklash** orqali parolni almashtiring.
-3. **Xodimlar** bo'limida xodimlarni qo'shing (har biriga login va parol).
+2. Dastur o'zi 4 ta hisob yaratadi:
+   * admin — login **admin**, parol **admin123**
+   * 3 ta smena — login **smena1**, **smena2**, **smena3**, parol **smena123**
+
+   Darhol **Xodimlar → … → Parolni tiklash** orqali hamma parollarni almashtiring.
+3. Kerak bo'lsa **Xodimlar** bo'limida yana xodim qo'shasiz yoki ismini o'zgartirasiz.
 4. Dastur Windows bilan birga o'zi ishga tushadi (Sozlamalar → Shu kompyuter).
    Oynani yopsangiz ham dastur soat yonida (tray) ishlab turadi, sanash va bot to'xtamaydi.
    To'liq chiqish uchun: tray ikonkasi → o'ng tugma → «Dasturdan chiqish».
@@ -31,7 +34,8 @@ Har kuni avtomatik zaxira nusxa: `%APPDATA%\Smart Restroom\backups\` (oxirgi 30 
 
 1. **Sozlamalar → Telegram bot** bo'limiga @BotFather bergan tokenni qo'ying va «Tokenni saqlash»ni bosing.
 2. Admin bo'ladigan odam Telegramda botni ochib **Start** bosadi.
-3. U dasturdagi ro'yxatda paydo bo'ladi, shunda **«Admin qilish»** tugmasini bosasiz. Adminlar soni cheklanmagan.
+3. U dasturdagi ro'yxatda paydo bo'ladi, shunda **«Admin qilish»** tugmasini bosasiz (odatda 1–2 kishi).
+   Dasturda oldindan hech kim admin emas — adminlarni har bir xaridor o'zi qo'shadi.
 
 Botda admin istalgan payt ko'ra oladi (pastdagi tugmalar):
 
