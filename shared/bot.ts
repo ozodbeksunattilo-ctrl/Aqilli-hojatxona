@@ -5,6 +5,7 @@
  *                             cash-desk PC uploads every 10 s (electron/cloud.ts → api/sync.ts)
  * Pure TypeScript, no Node/Electron APIs.
  */
+import type { ReportData } from './reports.js';
 
 export interface TgUser { id: number; first_name?: string; username?: string }
 export interface TgMessage { message_id: number; chat: { id: number }; from?: TgUser; text?: string }
@@ -29,6 +30,8 @@ export interface BotSnapshot {
   employeeTexts: Record<string, string>;
   employees: { id: string; name: string }[];
   activeShift: { id: string; name: string; total: number } | null;
+  /** Raw data behind the texts, so the cloud bot can add the website's shifts (shared/reports.ts). */
+  data?: ReportData;
 }
 
 export type BotAction =

@@ -7,10 +7,11 @@
  */
 import https from 'node:https';
 import type { Shift } from '../src/types/domain';
-import { BAR, esc, num, route, VIEW_KEYS, type BotAction, type BotSnapshot, type TgUpdate, type TgUser, type ViewKey } from '../shared/bot';
+import { BAR, esc, num, route, type BotAction, type BotSnapshot, type TgUpdate, type TgUser } from '../shared/bot';
+import { createReports, reportFrom, type ReportData } from '../shared/reports';
 import type { Core } from './core';
 import type { LinkStatus, TurnstileLink } from './turnstile';
-import { addDays, dayOf, dayTime, hhmm, localParts, monthStart, uzDay, uzDuration, weekStart } from './time';
+import { dayTime, hhmm, localParts, uzDuration } from './time';
 
 export interface BotStatus {
   configured: boolean;
@@ -326,10 +327,6 @@ export class TelegramBot {
     return s.business_name ? `🏢 ${esc(s.business_name)}\n` : '';
   }
 
-  private counts(male: number, female: number) {
-    return `👥 Jami: <b>${num(male + female)}</b>   🚹 ${num(male)}   🚺 ${num(female)}`;
-  }
-
   shiftStartedText(s: Shift) {
     return [
       `🟢 <b>Smena boshlandi</b>`,
@@ -353,124 +350,28 @@ export class TelegramBot {
     ].join('\n');
   }
 
-  private shiftBlock(s: Shift, i?: number) {
-    const live = s.status === 'active';
-    const secs = live ? (Date.now() - Date.parse(s.start_time)) / 1000 : s.duration_seconds ?? 0;
-    const when = live ? `${hhmm(s.start_time, this.tz)} dan · hozir ishlayapti` : `${hhmm(s.start_time, this.tz)} → ${hhmm(s.end_time!, this.tz)}`;
-    return [
-      `${live ? '🟢' : '✅'} ${i != null ? `${i}) ` : ''}<b>${esc(s.employee_name)}</b>`,
-      `     🕒 ${when} · ⏱ ${uzDuration(secs)}`,
-      `     👥 <b>${num(s.total_count)}</b>  (🚹 ${num(s.male_count)} · 🚺 ${num(s.female_count)})`,
-    ].join('\n');
+  /** This PC's data in the shape the shared report texts (and the cloud bot) use. */
+  reportData(): ReportData {
+    const settings = this.core.settings();
+    const today = this.core.today();
+    const from = reportFrom(today);
+    const shifts = new Map<string, Shift>();
+    for (const sh of [...this.core.listShifts(null, { from, to: today, limit: 2000 }), ...this.core.listShifts(null, { limit: 10 })]) shifts.set(sh.id, sh);
+    return {
+      timezone: settings.timezone,
+      business: settings.business_name,
+      shifts: [...shifts.values()].map((sh) => ({
+        id: sh.id, employee_id: sh.employee_id, employee_name: sh.employee_name, start_time: sh.start_time,
+        end_time: sh.end_time, status: sh.status, male: sh.male_count, female: sh.female_count,
+      })),
+      days: this.core.dayTotals(from, today),
+      employees: this.core.listUsers().filter((u) => u.role === 'employee').map((u) => ({ id: u.id, name: u.full_name, is_active: u.is_active })),
+    };
   }
 
   /** One day: totals plus every shift of that day (e.g. all 3 shifts). */
   dayText(day: string, title?: string) {
-    const r = this.core.dailyReport(day);
-    const shifts = this.core.listShifts(null, { from: day, to: day, limit: 50 }).reverse();
-    const lines = [
-      title ?? `📊 <b>${day === this.core.today() ? 'Bugun' : 'Kun'} · ${uzDay(day)}</b>`,
-      this.header(),
-      this.counts(r.male, r.female),
-    ];
-    if (r.unassigned) lines.push(`⚠️ Smenasiz o‘tganlar: <b>${num(r.unassigned)}</b>`);
-    lines.push('', `<b>Smenalar (${shifts.length} ta)</b>`);
-    if (shifts.length === 0) lines.push('Bu kunda smena bo‘lmagan.');
-    shifts.forEach((s, i) => lines.push(this.shiftBlock(s, i + 1)));
-    return lines.join('\n');
-  }
-
-  private periodText(from: string, to: string, title: string) {
-    const days = this.core.dailyStats(from, to);
-    const male = days.reduce((n, d) => n + d.male, 0);
-    const female = days.reduce((n, d) => n + d.female, 0);
-    const perf = this.core.employeePerformance(from, to).filter((p) => p.shifts > 0);
-    const lines = [`📅 <b>${title}</b>`, `${uzDay(from, false)} — ${uzDay(to, false)}`, this.header(), this.counts(male, female)];
-    const active = days.filter((d) => d.total > 0);
-    if (active.length) lines.push(`📈 Kunlik o‘rtacha: ${num((male + female) / Math.max(1, active.length))}`);
-    lines.push('', '<b>Xodimlar</b>');
-    if (perf.length === 0) lines.push('Smenalar bo‘lmagan.');
-    for (const p of perf) {
-      lines.push(`👤 <b>${esc(p.full_name)}</b> — ${num(p.total)} kishi\n     ${p.shifts} smena · ${uzDuration(p.hours * 3600)} · 🚹 ${num(p.male)} · 🚺 ${num(p.female)}`);
-    }
-    if (days.length > 1) {
-      lines.push('', '<b>Kunlar bo‘yicha</b>');
-      for (const d of days) if (d.day <= this.core.today()) lines.push(`${uzDay(d.day, false)}: <b>${num(d.total)}</b> (🚹 ${num(d.male)} · 🚺 ${num(d.female)})`);
-    }
-    return lines.join('\n');
-  }
-
-  private reportFor(key: string) {
-    const today = this.core.today();
-    switch (key) {
-      case 'yesterday':
-        return this.dayText(addDays(today, -1));
-      case 'week':
-        return this.periodText(weekStart(today), today, 'Shu hafta');
-      case 'month':
-        return this.periodText(monthStart(today), today, 'Shu oy');
-      case 'lastmonth': {
-        const end = addDays(monthStart(today), -1);
-        return this.periodText(monthStart(end), end, 'O‘tgan oy');
-      }
-      default:
-        return this.dayText(today);
-    }
-  }
-
-  private activeText() {
-    const list = this.core.listShifts(null, { status: 'active', limit: 5 });
-    if (list.length === 0) {
-      const last = this.core.listShifts(null, { limit: 1 })[0];
-      return `⚪️ <b>Hozir hech kim smenada emas</b>${last?.end_time ? `\n\nOxirgi smena: ${esc(last.employee_name)}, ${dayTime(last.end_time, this.tz)} da yopilgan.` : ''}`;
-    }
-    return ['🟢 <b>Hozirgi smena</b>', '', ...list.map((s) => this.shiftBlock(s))].join('\n');
-  }
-
-  private employeesText() {
-    const today = this.core.today();
-    const perf = new Map(this.core.employeePerformance(today, today).map((p) => [p.employee_id, p]));
-    const active = new Set(this.core.activeShifts().map((s) => s.employee_id));
-    const users = this.core.listUsers().filter((u) => u.role === 'employee');
-    if (users.length === 0) return 'Hali xodim qo‘shilmagan. Dasturda Xodimlar bo‘limidan qo‘shing.';
-    const lines = ['👥 <b>Xodimlar</b>', 'Batafsil ko‘rish uchun ismni bosing.', ''];
-    for (const u of users) {
-      const p = perf.get(u.id);
-      const icon = active.has(u.id) ? '🟢' : u.is_active ? '⚪️' : '⛔️';
-      lines.push(`${icon} <b>${esc(u.full_name)}</b>${active.has(u.id) ? ' — smenada' : u.is_active ? '' : ' — o‘chirilgan'}${p?.shifts ? `\n     bugun: ${num(p.total)} kishi` : ''}`);
-    }
-    return lines.join('\n');
-  }
-
-  private employeeText(id: string) {
-    const u = this.core.userById(id);
-    if (!u) return 'Xodim topilmadi.';
-    const today = this.core.today();
-    const row = (from: string, label: string) => {
-      const p = this.core.employeePerformance(from, today).find((x) => x.employee_id === id);
-      return `${label}: <b>${num(p?.total ?? 0)}</b> kishi · ${p?.shifts ?? 0} smena · ${uzDuration((p?.hours ?? 0) * 3600)}`;
-    };
-    const shifts = this.core.listShifts(null, { employeeId: id, limit: 7 });
-    const lines = [
-      `👤 <b>${esc(u.full_name)}</b>`,
-      '',
-      row(today, '📊 Bugun'),
-      row(weekStart(today), '📅 Shu hafta'),
-      row(monthStart(today), '🗓 Shu oy'),
-      '',
-      '<b>Oxirgi smenalari</b>',
-    ];
-    if (shifts.length === 0) lines.push('Hali smena yo‘q.');
-    for (const s of shifts) lines.push(`${uzDay(dayOf(new Date(s.start_time), this.tz), false)}\n${this.shiftBlock(s)}`);
-    return lines.join('\n');
-  }
-
-  private recentText() {
-    const list = this.core.listShifts(null, { limit: 10 });
-    if (list.length === 0) return 'Hali smenalar yo‘q.';
-    const lines = ['🗂 <b>Oxirgi 10 ta smena</b>', ''];
-    for (const s of list) lines.push(`${uzDay(dayOf(new Date(s.start_time), this.tz), false)}\n${this.shiftBlock(s)}`);
-    return lines.join('\n');
+    return createReports(this.reportData()).dayText(day, title);
   }
 
   private deviceText() {
@@ -493,15 +394,9 @@ export class TelegramBot {
   /** Everything the bot can answer, rendered now. Uploaded to the cloud and used for polling. */
   snapshot(): BotSnapshot {
     const settings = this.core.settings();
-    const texts = {} as Record<ViewKey, string>;
-    for (const key of VIEW_KEYS) {
-      texts[key] = key === 'active' ? this.activeText()
-        : key === 'employees' ? this.employeesText()
-        : key === 'recent' ? this.recentText()
-        : key === 'device' ? this.deviceText()
-        : this.reportFor(key);
-    }
-    const employees = this.core.listUsers().filter((u) => u.role === 'employee' && u.is_active);
+    const data = this.reportData();
+    const reports = createReports(data);
+    const employees = data.employees.filter((e) => e.is_active);
     const active = this.core.activeShifts()[0];
     return {
       v: 1,
@@ -509,10 +404,11 @@ export class TelegramBot {
       admins: settings.telegram_admin_ids,
       header: this.header().trim(),
       timezone: settings.timezone,
-      texts,
-      employeeTexts: Object.fromEntries(employees.map((u) => [u.id, this.employeeText(u.id)])),
-      employees: employees.map((u) => ({ id: u.id, name: u.full_name })),
+      texts: { ...reports.views(), device: this.deviceText() },
+      employeeTexts: reports.employeeTexts(),
+      employees: employees.map((e) => ({ id: e.id, name: e.name })),
       activeShift: active ? { id: active.id, name: active.employee_name, total: active.total_count } : null,
+      data,
     };
   }
 

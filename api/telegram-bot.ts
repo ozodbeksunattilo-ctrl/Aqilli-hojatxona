@@ -6,7 +6,7 @@
  * for the PC; it is refused while the PC is offline.
  */
 import { route, staleNote, STALE_MS, type TgUpdate } from '../shared/bot.js';
-import { loadCloud, tg, webhookSecret } from './_lib/cloud.js';
+import { loadCloud, tg, webhookSecret, withWebsiteShifts } from './_lib/cloud.js';
 import { json, safeEqual } from './_lib/http.js';
 import { serviceClient } from './_lib/supabase.js';
 
@@ -23,7 +23,7 @@ async function handle(req: Request): Promise<Response> {
 
   const update = (await req.json().catch(() => null)) as TgUpdate | null;
   const token = cloud.bot_token;
-  const snap = cloud.snapshot;
+  const snap = cloud.snapshot ? await withWebsiteShifts(db, cloud.snapshot) : null;
   if (!update) return ok();
   if (!snap) {
     const chat = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
@@ -48,7 +48,7 @@ async function handle(req: Request): Promise<Response> {
       } else if (a.type === 'add_admin') {
         // Effective at once here; the PC stores it on its next upload, the website gets it for its own notifications.
         await db.from('bot_cloud_inbox').insert({ kind: 'command', payload: { type: 'add_admin', userId: a.userId, by: a.by, at: new Date().toISOString() } });
-        await db.from('bot_cloud').update({ snapshot: { ...snap, admins: [...new Set([...snap.admins, a.userId])] } }).eq('id', 1);
+        await db.from('bot_cloud').update({ snapshot: { ...cloud.snapshot, admins: [...new Set([...snap.admins, a.userId])] } }).eq('id', 1);
         const { data: web } = await db.from('app_settings').select('telegram_admin_ids').eq('id', 1).maybeSingle();
         const ids = ((web?.telegram_admin_ids as number[] | null) ?? []).map(Number);
         if (web && !ids.includes(a.userId)) await db.from('app_settings').update({ telegram_admin_ids: [...ids, a.userId] }).eq('id', 1);

@@ -408,6 +408,19 @@ export class Core extends EventEmitter<CoreEvents> {
     return out;
   }
 
+  /** Visitors per day including passes outside any shift (bot reports). */
+  dayTotals(from: string, to: string) {
+    const byDay = new Map<string, { day: string; male: number; female: number; unassigned: number }>();
+    for (const r of this.counts(from, to)) {
+      const d = byDay.get(r.day) ?? { day: r.day, male: 0, female: 0, unassigned: 0 };
+      d.male += r.male;
+      d.female += r.female;
+      d.unassigned += r.unassigned;
+      byDay.set(r.day, d);
+    }
+    return [...byDay.values()];
+  }
+
   hourlyDistribution(from: string, to: string): HourStat[] {
     const out: HourStat[] = Array.from({ length: 24 }, (_, hour) => ({ hour, male: 0, female: 0 }));
     for (const r of this.counts(from, to)) {
