@@ -32,10 +32,12 @@ async function handle(req: Request): Promise<Response> {
   }
   const stale = Date.now() - Date.parse(snap.at) >= STALE_MS;
 
+  // Remembering who wrote is not needed for the reply, so it runs alongside it.
+  const background: PromiseLike<unknown>[] = [];
   for (const a of route(update, snap)) {
     try {
       if (a.type === 'contact') {
-        await db.from('bot_cloud_inbox').insert({ kind: 'contact', payload: { ...a.user, last_seen: new Date().toISOString() } });
+        background.push(db.from('bot_cloud_inbox').insert({ kind: 'contact', payload: { ...a.user, last_seen: new Date().toISOString() } }));
       } else if (a.type === 'send') {
         await tg(token, 'sendMessage', {
           chat_id: a.chatId, text: a.text, parse_mode: 'HTML', disable_web_page_preview: true,
@@ -65,6 +67,7 @@ async function handle(req: Request): Promise<Response> {
       console.error('[telegram-bot]', a.type, e);
     }
   }
+  await Promise.allSettled(background);
   return ok();
 }
 

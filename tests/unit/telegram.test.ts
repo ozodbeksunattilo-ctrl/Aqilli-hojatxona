@@ -17,9 +17,9 @@ const tz = 'Asia/Tashkent';
 describe('telegram notifications', () => {
   it('shift started includes employee name and local start time', () => {
     const msg = shiftStartedMessage({ employee: 'Asqar', start_time: '2026-11-21T03:00:00Z', timezone: tz });
-    expect(msg).toContain('Shift started');
+    expect(msg).toContain('Smena boshlandi');
     expect(msg).toContain('<b>Asqar</b>');
-    expect(msg).toContain('21/11/2026, 08:00');
+    expect(msg).toContain('21-noyabr 08:00');
   });
 
   it('shift ended includes all counts and duration', () => {
@@ -27,10 +27,10 @@ describe('telegram notifications', () => {
       employee: 'Asqar', start_time: '2026-11-21T03:00:00Z', end_time: '2026-11-21T11:30:00Z', timezone: tz,
       duration_seconds: 30_600, male: 620, female: 380, total: 1000,
     });
-    expect(msg).toContain('Male: <b>620</b>');
-    expect(msg).toContain('Female: <b>380</b>');
-    expect(msg).toContain('Total: <b>1 000</b>');
-    expect(msg).toContain('8h 30m');
+    expect(msg).toContain('Erkaklar: <b>620</b>');
+    expect(msg).toContain('Ayollar: <b>380</b>');
+    expect(msg).toContain('Jami kirdi: <b>1 000</b>');
+    expect(msg).toContain('8 soat 30 daqiqa');
   });
 
   it('daily report lists employees and escapes HTML', () => {
@@ -39,13 +39,13 @@ describe('telegram notifications', () => {
       employees: [{ name: 'A <script>', shifts: 1, male: 10, female: 5, total: 15 }],
     });
     expect(msg).toContain('A &lt;script&gt;');
-    expect(msg).toContain('Outside any shift: 2');
-    expect(renderNotification('daily_report', { date: 'd', male: 0, female: 0, total: 0, employees: [] })).toContain('No shifts today');
+    expect(msg).toContain('Smenasiz o‘tganlar: 2');
+    expect(renderNotification('daily_report', { date: 'd', male: 0, female: 0, total: 0, employees: [] })).toContain('Bugun smena bo‘lmadi');
   });
 
   it('formats durations', () => {
-    expect(formatDuration(59)).toBe('0m');
-    expect(formatDuration(3600 * 2 + 60 * 5)).toBe('2h 05m');
+    expect(formatDuration(59)).toBe('0 daqiqa');
+    expect(formatDuration(3600 * 2 + 60 * 5)).toBe('2 soat 05 daqiqa');
     expect(formatDuration(null)).toBe('—');
   });
 
@@ -92,7 +92,7 @@ describe('telegram commands', () => {
   it.each([
     ['/start', '/today'],
     ['/today', 'Total: <b>5</b>'],
-    ['/report', 'Daily report'],
+    ['/report', 'Kunlik hisobot'],
     ['/employees', 'on shift'],
     ['/active', 'Asqar since'],
     ['/shifts', 'No shifts recorded yet'],

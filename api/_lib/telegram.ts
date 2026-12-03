@@ -2,6 +2,7 @@
  * Telegram message formatting and command routing.
  * Pure TypeScript (no Deno APIs) so it is unit-tested in Node.
  */
+import { dayTime, hhmm, uzDay, uzDuration } from '../../electron/time.js';
 
 export interface ShiftStartedPayload {
   employee: string;
@@ -59,55 +60,55 @@ export interface BotData {
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 const num = (n: number) => new Intl.NumberFormat('en-US').format(n).replace(/,/g, ' ');
 
+/** "21-noyabr 08:00" in the business time zone — same format as the desktop app. */
 export function formatTime(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-  }).format(new Date(iso));
+  return dayTime(iso, timeZone);
 }
 
+/** "8 soat 30 daqiqa" */
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds == null || seconds < 0) return '—';
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+  return uzDuration(seconds);
 }
+
+const header = (business?: string) => (business ? `🏢 ${esc(business)}\n` : '');
 
 export function shiftStartedMessage(p: ShiftStartedPayload): string {
   return [
-    `🟢 <b>Shift started</b>${p.business ? ` · ${esc(p.business)}` : ''}`,
-    '',
-    `👤 Employee: <b>${esc(p.employee)}</b>`,
-    `🕒 Start: ${formatTime(p.start_time, p.timezone)}`,
+    '🟢 <b>Smena boshlandi</b>',
+    header(p.business),
+    `👤 <b>${esc(p.employee)}</b> smenani ochdi`,
+    `🕒 ${formatTime(p.start_time, p.timezone)}`,
   ].join('\n');
 }
 
 export function shiftEndedMessage(p: ShiftEndedPayload): string {
   return [
-    `🔴 <b>Shift ended</b>${p.forced ? ' (closed by admin)' : ''}${p.business ? ` · ${esc(p.business)}` : ''}`,
+    `🔴 <b>Smena yopildi</b>${p.forced ? ' (admin yopdi)' : ''}`,
+    header(p.business),
+    `👤 <b>${esc(p.employee)}</b> smenani yopdi`,
+    `🕒 ${formatTime(p.start_time, p.timezone)} → ${hhmm(p.end_time, p.timezone)}`,
+    `⏱ Ishladi: <b>${formatDuration(p.duration_seconds)}</b>`,
     '',
-    `👤 Employee: <b>${esc(p.employee)}</b>`,
-    `🕒 ${formatTime(p.start_time, p.timezone)} → ${formatTime(p.end_time, p.timezone)}`,
-    `⏱ Duration: ${formatDuration(p.duration_seconds)}`,
-    '',
-    `🚹 Male: <b>${num(p.male)}</b>`,
-    `🚺 Female: <b>${num(p.female)}</b>`,
-    `👥 Total: <b>${num(p.total)}</b>`,
+    `🚹 Erkaklar: <b>${num(p.male)}</b>`,
+    `🚺 Ayollar: <b>${num(p.female)}</b>`,
+    `👥 Jami kirdi: <b>${num(p.total)}</b>`,
   ].join('\n');
 }
 
 export function dailyReportMessage(p: DailyReportPayload): string {
   const lines = [
-    `📊 <b>Daily report · ${p.date}</b>${p.business ? `\n${esc(p.business)}` : ''}`,
-    '',
-    `👥 Total visitors: <b>${num(p.total)}</b>`,
-    `🚹 Male: ${num(p.male)}`,
-    `🚺 Female: ${num(p.female)}`,
+    `🌙 <b>Kunlik hisobot · ${uzDay(p.date)}</b>`,
+    header(p.business),
+    `👥 Jami kirdi: <b>${num(p.total)}</b>`,
+    `🚹 Erkaklar: ${num(p.male)}`,
+    `🚺 Ayollar: ${num(p.female)}`,
   ];
-  if (p.unassigned) lines.push(`⚠️ Outside any shift: ${num(p.unassigned)}`);
-  lines.push('', '<b>Employees</b>');
-  if (p.employees.length === 0) lines.push('No shifts today.');
+  if (p.unassigned) lines.push(`⚠️ Smenasiz o‘tganlar: ${num(p.unassigned)}`);
+  lines.push('', '<b>Xodimlar</b>');
+  if (p.employees.length === 0) lines.push('Bugun smena bo‘lmadi.');
   for (const e of p.employees) {
-    lines.push(`• ${esc(e.name)} — ${num(e.total)} (🚹 ${num(e.male)} / 🚺 ${num(e.female)}), ${e.shifts} shift${e.shifts === 1 ? '' : 's'}`);
+    lines.push(`• ${esc(e.name)} — ${num(e.total)} kishi (🚹 ${num(e.male)} / 🚺 ${num(e.female)}), ${e.shifts} ta smena`);
   }
   return lines.join('\n');
 }
@@ -121,7 +122,7 @@ export function renderNotification(kind: string, payload: Record<string, unknown
     case 'daily_report':
       return dailyReportMessage(payload as unknown as DailyReportPayload);
     default:
-      return `ℹ️ ${esc(String(payload.text ?? 'Test notification from Smart Restroom'))}`;
+      return `ℹ️ ${esc(String(payload.text ?? 'Sinov xabari: sayt Telegramga ulangan'))}`;
   }
 }
 
