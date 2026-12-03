@@ -8,9 +8,11 @@ create extension if not exists pg_net;
 create extension if not exists pg_cron;
 
 -- Where the database should "kick" the Telegram dispatcher (pg_net, async).
+-- functions_url: base for the instant kick on every new notification (app_private.kick).
 insert into app_private.config (key, value) values
+  ('functions_url', 'https://<SITE>.vercel.app/api'),
   ('dispatch_url', 'https://<SITE>.vercel.app/api/telegram-dispatch'),
-  ('dispatch_secret', '<SAME VALUE AS THE DISPATCH_SECRET VERCEL ENVIRONMENT VARIABLE>')
+  ('dispatch_secret', '<DISPATCH_SECRET env var, or by default: left(sha256('dispatch:' || bot_cloud.sync_key_hash), 48)>')
 on conflict (key) do update set value = excluded.value;
 
 -- Every minute: enqueue the daily report at the configured hour, then retry
