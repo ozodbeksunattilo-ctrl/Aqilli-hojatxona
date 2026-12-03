@@ -12,7 +12,7 @@ create extension if not exists pg_cron;
 insert into app_private.config (key, value) values
   ('functions_url', 'https://<SITE>.vercel.app/api'),
   ('dispatch_url', 'https://<SITE>.vercel.app/api/telegram-dispatch'),
-  ('dispatch_secret', '<DISPATCH_SECRET env var, or by default: left(sha256('dispatch:' || bot_cloud.sync_key_hash), 48)>')
+  ('dispatch_secret', '<DISPATCH_SECRET env var; default: first 48 hex chars of sha256("dispatch:" + bot_cloud.sync_key_hash)>')
 on conflict (key) do update set value = excluded.value;
 
 -- Every minute: enqueue the daily report at the configured hour, then retry
