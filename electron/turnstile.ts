@@ -251,7 +251,7 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
         if (!s.serial) Object.assign(s, await s.client.systemInfo().then((i) => ({ serial: i.serial, model: i.model })));
         if (Date.now() - s.namesAt > 60_000) {
           // Names typed in on the controller (Person Management) are the card owners' names.
-          this.core.mergeDeviceCardNames(await s.client.cardNames());
+          this.core.setControllerCardNames(s.serial!, await s.client.cardNames());
           s.namesAt = Date.now();
         }
         await this.pullRecords(s, gen);

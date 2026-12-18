@@ -4,8 +4,6 @@ import { homeFor, RequireRole, useAuth } from './auth/AuthProvider';
 import { AppShell } from './components/layout/AppShell';
 import { FullScreenLoader, PageLoader } from './components/layout/FullScreenLoader';
 import { LoginPage } from './pages/Login';
-import { EmployeeDashboard } from './pages/employee/EmployeeDashboard';
-import { MyShifts } from './pages/employee/MyShifts';
 import { NotFound } from './pages/NotFound';
 
 const Overview = lazy(() => import('./pages/admin/Overview'));
@@ -25,8 +23,7 @@ export function App() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireRole role="employee"><AppShell /></RequireRole>}>
-        <Route path="/employee" element={<EmployeeDashboard />} />
-        <Route path="/employee/shifts" element={<MyShifts />} />
+        <Route path="/employee" element={<Suspense fallback={<PageLoader />}><Overview /></Suspense>} />
       </Route>
       <Route element={<RequireRole role="admin"><AppShell /></RequireRole>}>
         {[

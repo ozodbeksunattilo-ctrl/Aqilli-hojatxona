@@ -68,6 +68,7 @@ function writeToken(token: string | null) {
 export class DesktopBackend implements Backend {
   readonly kind = 'desktop' as const;
   private token = readToken();
+  private signedOut = false;
   private authListeners = new Set<() => void>();
 
   private get bridge() {
@@ -97,18 +98,23 @@ export class DesktopBackend implements Backend {
   }
 
   async signOut() {
+    this.signedOut = true;
     await this.call('signOut').catch(() => {});
     this.token = null;
     writeToken(null);
     this.authListeners.forEach((l) => l());
   }
 
-  /** No sign-in on the PC: it opens straight on the dashboard. */
+  /**
+   * No sign-in on the PC: it opens straight on the dashboard (smena1). After "Chiqish" the login
+   * page stays, so the administrator can sign in for Sozlamalar.
+   */
   async currentProfile() {
     if (this.token) {
       const profile = await this.call<Profile | null>('currentProfile').catch(() => null);
       if (profile) return profile;
     }
+    if (this.signedOut) return null;
     const { token, profile } = await this.call<{ token: string; profile: Profile }>('openSession');
     this.token = token;
     writeToken(token);

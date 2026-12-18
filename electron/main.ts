@@ -83,6 +83,8 @@ const H: Record<string, [Access, Handler]> = {
   listShifts: ['user', (me, [f]) => core.listShifts(me!, (f ?? {}) as ShiftFilter)],
   listEvents: ['user', (me, [o]) => core.listEvents(me!, (o ?? {}) as { shiftId?: string; limit?: number })],
   getTodaySummary: ['user', () => core.todaySummary()],
+  getCardStats: ['user', (_me, [from, to]) => core.cardStats(String(from), String(to))],
+  getRecentPassages: ['user', (_me, [n]) => core.recentPassages(Number(n) || 30)],
   listDevices: ['user', () => core.listDevices()],
   getSettings: ['user', () => core.settings()],
 
@@ -90,8 +92,6 @@ const H: Record<string, [Access, Handler]> = {
   getHourlyDistribution: ['admin', (_me, [from, to]) => core.hourlyDistribution(String(from), String(to))],
   getEmployeePerformance: ['admin', (_me, [from, to]) => core.employeePerformance(String(from), String(to))],
   getDailyReport: ['admin', (_me, [day]) => core.dailyReport(String(day))],
-  getCardStats: ['admin', (_me, [from, to]) => core.cardStats(String(from), String(to))],
-  getRecentPassages: ['admin', (_me, [n]) => core.recentPassages(Number(n) || 30)],
   setCardName: ['admin', (me, [card, name]) => core.setCardName(me!, String(card ?? ''), String(name ?? ''))],
   listEmployees: ['admin', () => core.listUsers()],
   createEmployee: ['admin', (me, [input]) => core.createEmployee(me!, input as never)],

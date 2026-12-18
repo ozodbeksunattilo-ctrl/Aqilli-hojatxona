@@ -62,9 +62,6 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Shift accounts created on the first start (one per daily shift). Passwords are changed in Xodimlar. */
 export const DEFAULT_SHIFT_ACCOUNTS = [1, 2, 3].map((n) => ({ username: `smena${n}`, full_name: `${n}-smena`, password: 'smena123' }));
 
-/** Names of the cards swiped at the turnstiles (one card per shift employee); renamed in Bosh sahifa. */
-export const DEFAULT_CARD_NAMES: Record<string, string> = { ADC3EDAF: 'Ali', '01020304': 'Vali', '04F01A52': 'G‘ani' };
-
 export interface CardStat { card_no: string; name: string; male: number; female: number; total: number }
 
 export interface RecentPassage { at: string; gender: Gender; card_no: string | null; name: string | null }
@@ -197,12 +194,13 @@ export class Core extends EventEmitter<CoreEvents> {
   }
 
   /**
-   * The PC opens straight on the dashboard (no shifts, nobody signs in at the turnstile):
-   * a session for the first active administrator.
+   * The PC opens straight on the dashboard (no shifts): a session for the shared `smena1`
+   * account, or the first administrator when it is gone. Settings need the admin login.
    */
   openSession() {
-    const u = this.db.prepare("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY created_at LIMIT 1").get() as UserRow | undefined;
-    if (!u) throw new AppError('Administrator hisobi topilmadi');
+    const u = (this.db.prepare("SELECT * FROM users WHERE username = 'smena1' AND is_active = 1").get()
+      ?? this.db.prepare("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY created_at LIMIT 1").get()) as UserRow | undefined;
+    if (!u) throw new AppError('Hisob topilmadi');
     const token = randomBytes(32).toString('hex');
     this.db.prepare('INSERT INTO sessions (token, user_id, created_at, last_used) VALUES (?, ?, ?, ?)').run(token, u.id, nowIso(), nowIso());
     return { token, profile: toProfile(u) };
@@ -367,18 +365,22 @@ export class Core extends EventEmitter<CoreEvents> {
   }
 
   // ------------------------------------------------------------------ cards
-  /** Placeholder names < names entered on the turnstile controllers < names edited in the app. */
+  /** Card owner names: entered on the turnstile controllers (their current lists), or edited in the app. */
   cardNames(): Record<string, string> {
-    const device = this.getKv<Record<string, string>>('card_names_device', {});
-    const defaults = Object.keys(device).length ? {} : DEFAULT_CARD_NAMES;
-    return { ...defaults, ...device, ...this.getKv<Record<string, string>>('card_names', {}) };
+    const lists = this.getKv<Record<string, Record<string, string>>>('card_names_by_controller', {});
+    // card_names_device: names seen earlier, so past passages of a card taken off the controller keep a name
+    return {
+      ...this.getKv<Record<string, string>>('card_names_device', {}),
+      ...Object.assign({}, ...Object.values(lists)),
+      ...this.getKv<Record<string, string>>('card_names', {}),
+    };
   }
 
-  mergeDeviceCardNames(names: Record<string, string>) {
-    const current = this.getKv<Record<string, string>>('card_names_device', {});
-    const next = { ...current, ...names };
-    if (JSON.stringify(next) === JSON.stringify(current)) return;
-    this.setKv('card_names_device', next);
+  /** Replaces one controller's card list, so cards removed or renamed there change here too. */
+  setControllerCardNames(serial: string, names: Record<string, string>) {
+    const lists = this.getKv<Record<string, Record<string, string>>>('card_names_by_controller', {});
+    if (JSON.stringify(lists[serial] ?? null) === JSON.stringify(names)) return;
+    this.setKv('card_names_by_controller', { ...lists, [serial]: names });
     this.live('events');
   }
 
