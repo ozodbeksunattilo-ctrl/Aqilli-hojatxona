@@ -44,14 +44,22 @@ async function handle(req: Request): Promise<Response> {
     }
   }
 
-  const { error } = await db.from('bot_cloud')
-    .update({ snapshot: snap, bot_token: token, webhook: fingerprint, updated_at: new Date().toISOString() })
-    .eq('id', 1);
-  if (error) return json({ error: error.message }, 500);
-
   // Hand over (and remove) what the webhook queued since the last upload.
   const { data: inbox } = await db.from('bot_cloud_inbox').delete().gte('id', 0).select('kind, payload').order('id');
   const rows = (inbox ?? []) as { kind: string; payload: unknown }[];
+
+  // Admins added in the bot are in the PC's list only after it has run the command: keep them
+  // (and the ones already in the cloud copy) so they are not locked out for an upload or two.
+  const added = rows.flatMap((r) => {
+    const p = r.payload as { type?: string; userId?: number };
+    return r.kind === 'command' && p.type === 'add_admin' && p.userId ? [p.userId] : [];
+  });
+  const admins = [...new Set([...snap.admins, ...(cloud.snapshot?.admins ?? []), ...added])];
+
+  const { error } = await db.from('bot_cloud')
+    .update({ snapshot: { ...snap, admins }, bot_token: token, webhook: fingerprint, updated_at: new Date().toISOString() })
+    .eq('id', 1);
+  if (error) return json({ error: error.message }, 500);
   return json({
     ok: true,
     commands: rows.filter((r) => r.kind === 'command').map((r) => r.payload),
