@@ -4,6 +4,8 @@ import { backend, desktop, errorMessage } from '@/services';
 import { SystemPanel } from '@/components/desktop/SystemPanel';
 import { TelegramPanel } from '@/components/desktop/TelegramPanel';
 import { TurnstilePanel } from '@/components/desktop/TurnstilePanel';
+import { UsbBridgePanel } from '@/components/usb/UsbBridgePanel';
+import { env } from '@/config/env';
 import { useAsync } from '@/hooks/useAsync';
 import { useSettings } from '@/hooks/useSettings';
 import { useTheme, type ThemePref } from '@/hooks/useTheme';
@@ -122,6 +124,8 @@ export default function SettingsPage() {
           </Field>
         </Section>
         )}
+
+        {!desktop && !env.localDemo && <UsbBridgePanel />}
 
         {desktop ? <TelegramPanel settings={draft} onSaved={(next) => { setDraft(next); setIds(next.telegram_admin_ids.join(', ')); }} /> : (
         <Section icon={<Send className="h-4 w-4" />} title={t('Telegram')} subtitle={t('Notifications and admin bot commands')}

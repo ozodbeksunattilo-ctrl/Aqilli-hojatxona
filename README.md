@@ -9,6 +9,10 @@ gets live dashboards, analytics, reports and Telegram notifications.
 * **Hardware** — ESP32 store-and-forward controller per turnstile ([docs/HARDWARE.md](docs/HARDWARE.md))
 * **Telegram** — notifications + admin bot commands, delivered through a transactional outbox
 
+> **Website + USB adapter (no desktop app):** keep the site open in Chrome/Edge on the cash-desk PC,
+> plug in the Arduino USB adapter and connect it in **Settings → USB turnstile** — passages go straight
+> to `/api/turnstile-events`. Guide (Uzbek): [docs/WEB-USB.md](docs/WEB-USB.md).
+
 > **Desktop app (cash-desk PC):** the same UI ships as a Windows app with a local SQLite
 > database, a USB turnstile adapter and a built-in Telegram admin bot — no server needed.
 > Setup, wiring and bot guide (Uzbek): [docs/DESKTOP.md](docs/DESKTOP.md). Build: `pnpm dist:win`.

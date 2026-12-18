@@ -665,6 +665,101 @@ export const messages: Record<string, Record<Locale, string>> = {
   'Backup created': { uz: 'Zaxira nusxa olindi', 'uz-cyrl': 'Захира нусха олинди', ru: 'Резервная копия создана' },
   'Back up now': { uz: 'Hozir zaxiralash', 'uz-cyrl': 'Ҳозир захиралаш', ru: 'Сделать копию' },
   'Open data folder': { uz: 'Ma’lumotlar papkasini ochish', 'uz-cyrl': 'Маълумотлар папкасини очиш', ru: 'Открыть папку данных' },
+
+  // web version: USB turnstile adapter through Chrome (Web Serial)
+  'USB turnstile (this computer)': { uz: 'USB turniket (shu kompyuter)', 'uz-cyrl': 'USB турникет (шу компьютер)', ru: 'USB-турникет (этот компьютер)' },
+  'The Arduino adapter is plugged into this computer; the site in Chrome counts the passages': {
+    uz: 'Arduino adapter shu kompyuterga ulanadi, Chrome’dagi sayt o‘tishlarni sanaydi',
+    'uz-cyrl': 'Arduino адаптер шу компьютерга уланади, Chrome’даги сайт ўтишларни санайди',
+    ru: 'Адаптер Arduino подключён к этому компьютеру, сайт в Chrome считает проходы',
+  },
+  'This browser cannot use USB. Open the site on the Windows computer in Chrome or Edge.': {
+    uz: 'Bu brauzer USB bilan ishlay olmaydi. Saytni Windows kompyuterda Chrome yoki Edge’da oching.',
+    'uz-cyrl': 'Бу браузер USB билан ишлай олмайди. Сайтни Windows компьютерда Chrome ёки Edge’да очинг.',
+    ru: 'Этот браузер не поддерживает USB. Откройте сайт на компьютере с Windows в Chrome или Edge.',
+  },
+  'Turnstile tokens are not set on this computer.': {
+    uz: 'Bu kompyuterda turniket tokenlari sozlanmagan.',
+    'uz-cyrl': 'Бу компьютерда турникет токенлари созланмаган.',
+    ru: 'На этом компьютере не настроены токены турникетов.',
+  },
+  'The adapter is busy — the site is probably open in another tab or the desktop app is running. Close it.': {
+    uz: 'Adapter band: sayt boshqa oynada ochiq yoki desktop dastur ishlayapti. Uni yoping.',
+    'uz-cyrl': 'Адаптер банд: сайт бошқа ойнада очиқ ёки десктоп дастур ишлаяпти. Уни ёпинг.',
+    ru: 'Адаптер занят: сайт открыт в другой вкладке или запущена программа для ПК. Закройте её.',
+  },
+  'Could not open the USB port. Unplug the adapter, plug it back in and press “Connect”.': {
+    uz: 'USB portni ochib bo‘lmadi. Adapterni chiqarib, qayta ulang va «Ulash»ni bosing.',
+    'uz-cyrl': 'USB портни очиб бўлмади. Адаптерни чиқариб, қайта уланг ва «Улаш»ни босинг.',
+    ru: 'Не удалось открыть USB-порт. Отключите адаптер, подключите снова и нажмите «Подключить».',
+  },
+  'The chosen device did not answer like the turnstile adapter. Check the Arduino program.': {
+    uz: 'Tanlangan qurilma turniket adapteridek javob bermadi. Arduino’dagi dasturni tekshiring.',
+    'uz-cyrl': 'Танланган қурилма турникет адаптеридек жавоб бермади. Arduino’даги дастурни текширинг.',
+    ru: 'Выбранное устройство не отвечает как адаптер турникета. Проверьте программу Arduino.',
+  },
+  'The adapter is not connected. Check the USB cable and press “Connect”.': {
+    uz: 'Adapter ulanmagan. USB kabelni tekshiring va «Ulash»ni bosing.',
+    'uz-cyrl': 'Адаптер уланмаган. USB кабелни текширинг ва «Улаш»ни босинг.',
+    ru: 'Адаптер не подключён. Проверьте USB-кабель и нажмите «Подключить».',
+  },
+  'The server rejected the turnstile token. Press “Set up this computer” again.': {
+    uz: 'Server turniket tokenini qabul qilmadi. «Shu kompyuterni sozlash»ni qayta bosing.',
+    'uz-cyrl': 'Сервер турникет токенини қабул қилмади. «Шу компьютерни созлаш»ни қайта босинг.',
+    ru: 'Сервер отклонил токен турникета. Снова нажмите «Настроить этот компьютер».',
+  },
+  'No internet — passages are kept on this computer and will be sent automatically.': {
+    uz: 'Internet yo‘q: o‘tishlar shu kompyuterda saqlanadi va internet qaytganda o‘zi yuboriladi.',
+    'uz-cyrl': 'Интернет йўқ: ўтишлар шу компьютерда сақланади ва интернет қайтганда ўзи юборилади.',
+    ru: 'Нет интернета: проходы хранятся на этом компьютере и будут отправлены автоматически.',
+  },
+  'No active turnstiles found.': { uz: 'Faol turniket topilmadi.', 'uz-cyrl': 'Фаол турникет топилмади.', ru: 'Активные турникеты не найдены.' },
+  'This computer is set up': { uz: 'Shu kompyuter sozlandi', 'uz-cyrl': 'Шу компьютер созланди', ru: 'Компьютер настроен' },
+  'Now plug in the adapter and press “Connect”.': {
+    uz: 'Endi adapterni USB’ga ulang va «Ulash»ni bosing.',
+    'uz-cyrl': 'Энди адаптерни USB’га уланг ва «Улаш»ни босинг.',
+    ru: 'Теперь подключите адаптер и нажмите «Подключить».',
+  },
+  'Setup failed': { uz: 'Sozlab bo‘lmadi', 'uz-cyrl': 'Созлаб бўлмади', ru: 'Не удалось настроить' },
+  'Adapter connected': { uz: 'Adapter ulandi', 'uz-cyrl': 'Адаптер уланди', ru: 'Адаптер подключён' },
+  'Every passage is now counted.': { uz: 'Endi har bir o‘tish sanaladi.', 'uz-cyrl': 'Энди ҳар бир ўтиш саналади.', ru: 'Теперь каждый проход учитывается.' },
+  'Do this once, on the cash-desk computer that stays on. Tokens for both turnstiles are created and saved only in this browser.': {
+    uz: 'Buni bir marta, doim yoniq turadigan kassa kompyuterida qiling. Ikkala turniket uchun tokenlar yaratiladi va faqat shu brauzerda saqlanadi.',
+    'uz-cyrl': 'Буни бир марта, доим ёниқ турадиган касса компьютерида қилинг. Иккала турникет учун токенлар яратилади ва фақат шу браузерда сақланади.',
+    ru: 'Сделайте это один раз на кассовом компьютере, который всегда включён. Токены обоих турникетов создаются и хранятся только в этом браузере.',
+  },
+  'Set up this computer': { uz: 'Shu kompyuterni sozlash', 'uz-cyrl': 'Шу компьютерни созлаш', ru: 'Настроить этот компьютер' },
+  Connect: { uz: 'Ulash', 'uz-cyrl': 'Улаш', ru: 'Подключить' },
+  'Sent today': { uz: 'Bugun yuborildi', 'uz-cyrl': 'Бугун юборилди', ru: 'Отправлено сегодня' },
+  'Waiting to send': { uz: 'Yuborilishini kutmoqda', 'uz-cyrl': 'Юборилишини кутмоқда', ru: 'Ожидают отправки' },
+  'Keep this site open in Chrome on this computer — counting works on any page, even after logging out. If the tab is closed, nothing is counted.': {
+    uz: 'Shu kompyuterda saytni Chrome’da doim ochiq qoldiring. Sanash istalgan sahifada, hatto akkauntdan chiqilganda ham ishlaydi. Oyna yopilsa, hech narsa sanalmaydi.',
+    'uz-cyrl': 'Шу компьютерда сайтни Chrome’да доим очиқ қолдиринг. Санаш исталган саҳифада, ҳатто аккаунтдан чиқилганда ҳам ишлайди. Ойна ёпилса, ҳеч нарса саналмайди.',
+    ru: 'Держите сайт открытым в Chrome на этом компьютере — подсчёт работает на любой странице, даже после выхода из аккаунта. Если вкладку закрыть, ничего не считается.',
+  },
+  'Stop counting on this computer?': { uz: 'Shu kompyuterda sanash to‘xtatilsinmi?', 'uz-cyrl': 'Шу компьютерда санаш тўхтатилсинми?', ru: 'Остановить подсчёт на этом компьютере?' },
+  'Turn off on this computer': { uz: 'Shu kompyuterda o‘chirish', 'uz-cyrl': 'Шу компьютерда ўчириш', ru: 'Отключить на этом компьютере' },
+  'Set up this computer for the turnstiles?': {
+    uz: 'Shu kompyuter turniketlar uchun sozlansinmi?',
+    'uz-cyrl': 'Шу компьютер турникетлар учун созлансинми?',
+    ru: 'Настроить этот компьютер для турникетов?',
+  },
+  'New tokens are created for both turnstiles and saved in this browser. Old tokens (for example in an ESP32 controller) stop working.': {
+    uz: 'Ikkala turniket uchun yangi tokenlar yaratilib, shu brauzerda saqlanadi. Eski tokenlar (masalan, ESP32’dagi) ishlamay qoladi.',
+    'uz-cyrl': 'Иккала турникет учун янги токенлар яратилиб, шу браузерда сақланади. Эски токенлар (масалан, ESP32’даги) ишламай қолади.',
+    ru: 'Для обоих турникетов создаются новые токены и сохраняются в этом браузере. Старые токены (например, в ESP32) перестанут работать.',
+  },
+  'Set up': { uz: 'Sozlash', 'uz-cyrl': 'Созлаш', ru: 'Настроить' },
+  'Turnstile is not connected — visitors are NOT being counted.': {
+    uz: 'Turniket ulanmagan, odamlar SANALMAYAPTI.',
+    'uz-cyrl': 'Турникет уланмаган, одамлар САНАЛМАЯПТИ.',
+    ru: 'Турникет не подключён — посетители НЕ считаются.',
+  },
+  'No internet: {n} passages are waiting on this computer and will be sent automatically.': {
+    uz: 'Internet yo‘q: {n} ta o‘tish shu kompyuterda kutib turibdi, internet qaytganda o‘zi yuboriladi.',
+    'uz-cyrl': 'Интернет йўқ: {n} та ўтиш шу компьютерда кутиб турибди, интернет қайтганда ўзи юборилади.',
+    ru: 'Нет интернета: {n} проходов ждут на этом компьютере и будут отправлены автоматически.',
+  },
 };
 
 export function translate(text: string, locale: Locale, vars?: Record<string, string | number>): string {
