@@ -29,10 +29,10 @@ interface LanState {
 }
 
 /**
- * How many records of a controller's log are handled (keyed by serial number).
- * `recNo`/`time` are the older time-based cursor: its last RecNo is the number of records handled.
+ * Last handled record of a controller's log (keyed by serial number): its RecNo and controller
+ * time, and the log size then (an unchanged size means nothing new). Older cursors had only `seen`.
  */
-interface LanCursor { seen?: number; recNo?: number; time?: number }
+interface LanCursor { recNo?: number; time?: number; seen?: number }
 
 export interface LinkStatus {
   mode: HardwareConfig['mode'];
@@ -288,14 +288,22 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
     const cursor = this.core.getKv<LanCursor | null>(key, null);
     const total = await s.client.recordCount();
     if (!cursor) {
-      // First contact: the controller's old history is not counted.
-      this.core.setKv(key, { seen: total });
+      // First contact: the controller's old history is not counted (RecNo runs 1..size).
+      this.core.setKv(key, { recNo: total, time: Math.floor(Date.now() / 1000), seen: total });
       return;
     }
-    let seen = cursor.seen ?? cursor.recNo ?? total;
-    if (total < seen) seen = 0; // the log was cleared on the controller
-    if (total === seen) return;
-    for (const r of await s.client.recordsAt(seen, Math.min(100, total - seen))) {
+    if (cursor.seen === total && cursor.recNo != null) return;
+    let recNo = cursor.recNo ?? cursor.seen ?? total;
+    let time = cursor.time ?? 0;
+    if (total < (cursor.seen ?? 0)) {
+      recNo = 0; // the log was cleared on the controller: RecNo starts again from 1
+      time = 0;
+    }
+    // Look back an hour from the last record for small clock corrections; a bigger jump back
+    // (new records older than that) is caught by reading the whole log.
+    let fresh = (await s.client.recordsSince(time - 3600)).filter((r) => r.recNo > recNo);
+    if (fresh.length === 0 && total > recNo) fresh = (await s.client.recordsSince(0)).filter((r) => r.recNo > recNo);
+    for (const r of fresh) {
       if (gen !== this.generation) return;
       const detail = { recNo: r.recNo, card: r.cardNo, user: r.userId, method: r.method, at: new Date(r.createTime * 1000).toISOString() };
       if (r.status === 1 && r.cardNo) {
@@ -303,8 +311,12 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
       } else {
         this.core.logSignal(s.channel, r.status === 1 ? 'opened_without_card' : 'card_denied', detail);
       }
-      this.core.setKv(key, { seen: ++seen });
+      recNo = r.recNo;
+      time = r.createTime;
+      this.core.setKv(key, { recNo, time, seen: cursor.seen });
     }
+    // Size is remembered only once everything up to it is handled.
+    if (fresh.length < 1000) this.core.setKv(key, { recNo, time, seen: total });
   }
 
   /** Simulator mode only: a test passage through channel 1 (men) or 2 (women). */

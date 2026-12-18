@@ -99,11 +99,11 @@ export class DahuaClient {
   }
 
   /**
-   * Swipe records by position in the controller's log (0 = oldest), in log order.
-   * Positions, not times: the controller's clock can be wrong or get corrected.
+   * Swipe records created at or after `since` (unix seconds, controller clock), in log order.
+   * (Paging by `offset` is not supported by every firmware: the men's controller ignores it.)
    */
-  async recordsAt(offset: number, count = 100): Promise<DahuaRecord[]> {
-    const kv = DahuaClient.kv(await this.cgi(`/cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&offset=${offset}&count=${count}`));
+  async recordsSince(since: number, count = 1000): Promise<DahuaRecord[]> {
+    const kv = DahuaClient.kv(await this.cgi(`/cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=${Math.max(0, since)}&count=${count}`));
     const rows = new Map<string, Record<string, string>>();
     for (const [key, value] of Object.entries(kv)) {
       const m = /^records\[(\d+)\]\.(\w+)$/.exec(key);
