@@ -24,7 +24,24 @@ describe('bot reports from the cash-desk PC and the website', () => {
   it('counts shifts and visitors from both places for today', () => {
     expect(views.today).toContain('Smenalar (2 ta)');
     expect(views.today).toContain('Jami: <b>57</b>');
-    expect(views.today).toContain('Smenasiz o‘tganlar: <b>2</b>');
+    // No shifts any more: passes outside a shift are normal and not flagged.
+    expect(views.today).not.toContain('Smenasiz');
+  });
+
+  it('lists visitors per card for the day and the month', () => {
+    const cards: ReportData = {
+      ...pc, shifts: [],
+      cards: [
+        { day: '2026-12-03', card_no: '0EA43B02', name: 'Baxrom Torayev', male: 3, female: 1 },
+        { day: '2026-12-02', card_no: '0EA43B02', name: 'Baxrom Torayev', male: 2, female: 0 },
+        // a second card of the same person is added to the same line
+        { day: '2026-12-03', card_no: '0EA44002', name: 'Baxrom Torayev', male: 1, female: 0 },
+      ],
+    };
+    const v = createReports(cards, now).views();
+    expect(v.today).toContain('💳 <b>Baxrom Torayev</b> — 5 kishi (🚹 4 · 🚺 1)');
+    expect(v.today).not.toContain('Smenalar');
+    expect(v.month).toContain('💳 <b>Baxrom Torayev</b> — 7 kishi');
   });
 
   it('treats employees with the same name as one person', () => {

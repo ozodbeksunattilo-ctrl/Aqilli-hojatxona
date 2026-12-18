@@ -27,6 +27,7 @@ async function handle(req: Request): Promise<Response> {
     activeShift: snap.activeShift,
     days: snap.data?.days ?? [],
     cards: snap.data?.cards ?? [],
+    recent: snap.recent ?? [],
     device: snap.texts.device,
   });
 }

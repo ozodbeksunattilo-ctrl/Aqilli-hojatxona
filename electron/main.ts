@@ -90,6 +90,7 @@ const H: Record<string, [Access, Handler]> = {
   getEmployeePerformance: ['admin', (_me, [from, to]) => core.employeePerformance(String(from), String(to))],
   getDailyReport: ['admin', (_me, [day]) => core.dailyReport(String(day))],
   getCardStats: ['admin', (_me, [from, to]) => core.cardStats(String(from), String(to))],
+  getRecentPassages: ['admin', (_me, [n]) => core.recentPassages(Number(n) || 30)],
   setCardName: ['admin', (me, [card, name]) => core.setCardName(me!, String(card ?? ''), String(name ?? ''))],
   listEmployees: ['admin', () => core.listUsers()],
   createEmployee: ['admin', (me, [input]) => core.createEmployee(me!, input as never)],

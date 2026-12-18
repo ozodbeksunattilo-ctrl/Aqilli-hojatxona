@@ -46,7 +46,6 @@ export class TelegramBot {
   private warmTimer: NodeJS.Timeout | null = null;
   private username: string | null = null;
   private error: string | null = null;
-  private lastUnassignedAlert = 0;
   private offlineSince: number | null = null;
   private generation = 0;
   /** Set by CloudSync: when true the webhook owns incoming messages and we must not poll. */
@@ -59,7 +58,6 @@ export class TelegramBot {
     core.on('shift_ended', (s) => {
       if (this.core.settings().notify_shift_end) this.notify(this.shiftEndedText(s));
     });
-    core.on('unassigned_passage', () => this.onUnassigned());
     link.on('status', (s) => this.onLinkStatus(s));
   }
 
@@ -279,13 +277,6 @@ export class TelegramBot {
     }
   }
 
-  private onUnassigned() {
-    if (Date.now() - this.lastUnassignedAlert < 15 * 60_000) return;
-    this.lastUnassignedAlert = Date.now();
-    const t = this.core.todaySummary();
-    this.notify(`⚠️ <b>Smena ochilmagan!</b>\nTurniketdan odam o‘tdi, lekin hech kim smenada emas.\nBugun smenasiz o‘tganlar: <b>${num(t.unassigned)}</b>`);
-  }
-
   // Stored in the database so an app restart does not repeat the "disconnected" alert.
   private get offlineAlerted() {
     return this.core.getKv('turnstile_offline_alerted', false);
@@ -412,6 +403,7 @@ export class TelegramBot {
       employees: employees.map((e) => ({ id: e.id, name: e.name })),
       activeShift: active ? { id: active.id, name: active.employee_name, total: active.total_count } : null,
       data,
+      recent: this.core.recentPassages(30),
     };
   }
 

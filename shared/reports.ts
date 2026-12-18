@@ -101,10 +101,11 @@ export function createReports(data: ReportData, now = Date.now()) {
     const by = new Map<string, { name: string; male: number; female: number }>();
     for (const c of data.cards ?? []) {
       if (c.day < from || c.day > to) continue;
-      const x = by.get(c.card_no) ?? { name: c.name, male: 0, female: 0 };
+      // Several cards of one person are added up.
+      const x = by.get(c.name) ?? { name: c.name, male: 0, female: 0 };
       x.male += c.male;
       x.female += c.female;
-      by.set(c.card_no, x);
+      by.set(c.name, x);
     }
     if (by.size === 0) return [];
     const rows = [...by.values()].sort((x, y) => y.male + y.female - (x.male + x.female));
@@ -137,11 +138,11 @@ export function createReports(data: ReportData, now = Date.now()) {
     const r = dayRow(day);
     const shifts = newestFirst.filter((s) => startDay(s) === day).reverse();
     const lines = [title ?? `📊 <b>${day === today ? 'Bugun' : 'Kun'} · ${uzDay(day)}</b>`, header, counts(r.male, r.female)];
-    if (r.unassigned) lines.push(`⚠️ Smenasiz o‘tganlar: <b>${num(r.unassigned)}</b>`);
     lines.push(...cardLines(day, day));
-    lines.push('', `<b>Smenalar (${shifts.length} ta)</b>`);
-    if (shifts.length === 0) lines.push('Bu kunda smena bo‘lmagan.');
-    shifts.forEach((s, i) => lines.push(shiftBlock(s, i + 1)));
+    if (shifts.length) {
+      lines.push('', `<b>Smenalar (${shifts.length} ta)</b>`);
+      shifts.forEach((s, i) => lines.push(shiftBlock(s, i + 1)));
+    }
     return lines.join('\n');
   }
 
@@ -158,8 +159,7 @@ export function createReports(data: ReportData, now = Date.now()) {
     const active = days.filter((d) => d.total > 0);
     if (active.length) lines.push(`📈 Kunlik o‘rtacha: ${num((male + female) / Math.max(1, active.length))}`);
     lines.push(...cardLines(from, to));
-    lines.push('', '<b>Xodimlar</b>');
-    if (perf.length === 0) lines.push('Smenalar bo‘lmagan.');
+    if (perf.length) lines.push('', '<b>Smenalar bo‘yicha</b>');
     for (const p of perf) {
       lines.push(`👤 <b>${esc(p.name)}</b> — ${num(p.total)} kishi\n     ${p.shifts} smena · ${uzDuration(p.seconds)} · 🚹 ${num(p.male)} · 🚺 ${num(p.female)}`);
     }

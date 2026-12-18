@@ -92,9 +92,18 @@ export class DahuaClient {
     return names;
   }
 
-  /** Swipe records created at or after `since` (unix seconds), oldest first. */
-  async recordsSince(since: number, count = 200): Promise<DahuaRecord[]> {
-    const kv = DahuaClient.kv(await this.cgi(`/cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=${Math.max(0, since)}&count=${count}`));
+  /** How many swipe records the controller holds. */
+  async recordCount(): Promise<number> {
+    const kv = DahuaClient.kv(await this.cgi('/cgi-bin/recordFinder.cgi?action=getQuerySize&name=AccessControlCardRec'));
+    return Number(kv.count ?? kv.Size ?? 0);
+  }
+
+  /**
+   * Swipe records by position in the controller's log (0 = oldest), in log order.
+   * Positions, not times: the controller's clock can be wrong or get corrected.
+   */
+  async recordsAt(offset: number, count = 100): Promise<DahuaRecord[]> {
+    const kv = DahuaClient.kv(await this.cgi(`/cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&offset=${offset}&count=${count}`));
     const rows = new Map<string, Record<string, string>>();
     for (const [key, value] of Object.entries(kv)) {
       const m = /^records\[(\d+)\]\.(\w+)$/.exec(key);
@@ -108,6 +117,6 @@ export class DahuaClient {
         status: Number(r.Status), method: Number(r.Method), type: r.Type ?? '',
       }))
       .filter((r) => Number.isFinite(r.recNo) && Number.isFinite(r.createTime))
-      .sort((a, b) => a.createTime - b.createTime || a.recNo - b.recNo);
+      .sort((a, b) => a.recNo - b.recNo);
   }
 }

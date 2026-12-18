@@ -641,6 +641,10 @@ export const messages: Record<string, Record<Locale, string>> = {
   },
   'No card swipes in this period': { uz: 'Bu davrda karta urilmagan', 'uz-cyrl': 'Бу даврда карта урилмаган', ru: 'За этот период карт не было' },
   'Cash-desk computer': { uz: 'Kassa kompyuteri', 'uz-cyrl': 'Касса компьютери', ru: 'Компьютер кассы' },
+  'Recent passages': { uz: 'So‘nggi o‘tishlar', 'uz-cyrl': 'Сўнгги ўтишлар', ru: 'Последние проходы' },
+  'Whose card let each visitor through': { uz: 'Har bir odam kimning kartasi bilan o‘tgani', 'uz-cyrl': 'Ҳар бир одам кимнинг картаси билан ўтгани', ru: 'Чьей картой прошёл каждый посетитель' },
+  'No passages yet': { uz: 'Hali o‘tish yo‘q', 'uz-cyrl': 'Ҳали ўтиш йўқ', ru: 'Проходов пока нет' },
+  'No card': { uz: 'Kartasiz', 'uz-cyrl': 'Картасиз', ru: 'Без карты' },
   'Updated {time}': { uz: 'Yangilandi: {time}', 'uz-cyrl': 'Янгиланди: {time}', ru: 'Обновлено: {time}' },
   'Leave the IP empty for a turnstile that has no controller. Every accepted card swipe counts as one visitor.': {
     uz: 'Kontrolleri yo‘q turniket uchun IP bo‘sh qoldiriladi. Qabul qilingan har bir karta bitta tashrif sifatida sanaladi.',

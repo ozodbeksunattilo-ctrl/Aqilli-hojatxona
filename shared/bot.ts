@@ -32,6 +32,8 @@ export interface BotSnapshot {
   activeShift: { id: string; name: string; total: number } | null;
   /** Raw data behind the texts, so the cloud bot can add the website's shifts (shared/reports.ts). */
   data?: ReportData;
+  /** Last passages with the card owner's name, newest first (website mirror) */
+  recent?: { at: string; gender: 'male' | 'female'; card_no: string | null; name: string | null }[];
 }
 
 export type BotAction =
@@ -62,8 +64,8 @@ const OLD_BTN = { active: '🟢 Hozirgi smena', shifts: '🗂 Oxirgi smenalar' }
  */
 export const BAR = {
   keyboard: [
-    [{ text: BTN.today }, { text: BTN.active }, { text: BTN.report }],
-    [{ text: BTN.employees }, { text: BTN.shifts }, { text: BTN.device }],
+    // No shifts any more: daily totals and visitors per card only (the old buttons are still understood).
+    [{ text: BTN.today }, { text: BTN.report }, { text: BTN.device }],
   ],
   resize_keyboard: true,
   is_persistent: false,

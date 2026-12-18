@@ -12,7 +12,7 @@
  */
 import { EventEmitter } from 'node:events';
 import type { Core, HardwareConfig } from './core';
-import { DahuaAuthError, DahuaClient, type DahuaRecord } from './dahua';
+import { DahuaAuthError, DahuaClient } from './dahua';
 
 interface LanState {
   host: string;
@@ -28,8 +28,11 @@ interface LanState {
   locked: boolean;
 }
 
-/** Last swipe record already handled, per controller (keyed by serial number). */
-interface LanCursor { time: number; recNo: number }
+/**
+ * How many records of a controller's log are handled (keyed by serial number).
+ * `recNo`/`time` are the older time-based cursor: its last RecNo is the number of records handled.
+ */
+interface LanCursor { seen?: number; recNo?: number; time?: number }
 
 export interface LinkStatus {
   mode: HardwareConfig['mode'];
@@ -282,22 +285,17 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
    */
   private async pullRecords(s: LanState, gen: number) {
     const key = `dahua_cursor:${s.serial}`;
-    let cursor = this.core.getKv<LanCursor | null>(key, null);
+    const cursor = this.core.getKv<LanCursor | null>(key, null);
+    const total = await s.client.recordCount();
     if (!cursor) {
-      // First contact: start after the newest record so the controller's old history is not counted.
-      cursor = { time: Math.floor(Date.now() / 1000) - 2 * 86400, recNo: 0 };
-      for (let page = 0; page < 50; page++) {
-        const recs = await s.client.recordsSince(cursor.time, 1000);
-        const last = recs.at(-1);
-        if (last) cursor = { time: last.createTime, recNo: last.recNo };
-        if (recs.length < 1000) break;
-      }
-      this.core.setKv(key, cursor);
+      // First contact: the controller's old history is not counted.
+      this.core.setKv(key, { seen: total });
       return;
     }
-    const isNew = (r: DahuaRecord) => r.createTime > cursor!.time || (r.createTime === cursor!.time && r.recNo > cursor!.recNo);
-    const fresh = (await s.client.recordsSince(cursor.time)).filter(isNew);
-    for (const r of fresh) {
+    let seen = cursor.seen ?? cursor.recNo ?? total;
+    if (total < seen) seen = 0; // the log was cleared on the controller
+    if (total === seen) return;
+    for (const r of await s.client.recordsAt(seen, Math.min(100, total - seen))) {
       if (gen !== this.generation) return;
       const detail = { recNo: r.recNo, card: r.cardNo, user: r.userId, method: r.method, at: new Date(r.createTime * 1000).toISOString() };
       if (r.status === 1 && r.cardNo) {
@@ -305,8 +303,7 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
       } else {
         this.core.logSignal(s.channel, r.status === 1 ? 'opened_without_card' : 'card_denied', detail);
       }
-      cursor = { time: r.createTime, recNo: r.recNo };
-      this.core.setKv(key, cursor);
+      this.core.setKv(key, { seen: ++seen });
     }
   }
 

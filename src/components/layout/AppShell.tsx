@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  CalendarClock,
   History,
   LayoutDashboard,
   LogOut,
@@ -8,7 +7,6 @@ import {
   Moon,
   Settings as SettingsIcon,
   Sun,
-  Users,
   X,
   type AppIcon,
 } from '@/components/ui/icons';
@@ -38,8 +36,6 @@ interface NavItem {
 
 const ADMIN_NAV: NavItem[] = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, tone: 'tone-violet', end: true },
-  { to: '/admin/shifts', label: 'Shifts', icon: CalendarClock, tone: 'tone-sky' },
-  { to: '/admin/employees', label: 'Employees', icon: Users, tone: 'tone-emerald' },
   { to: '/admin/settings', label: 'Settings', icon: SettingsIcon, tone: 'tone-amber' },
 ];
 

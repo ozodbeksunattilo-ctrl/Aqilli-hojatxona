@@ -24,6 +24,7 @@ export interface KassaSnapshot {
   activeShift?: { id: string; name: string; total: number } | null;
   days?: { day: string; male: number; female: number; unassigned: number }[];
   cards?: { day: string; card_no: string; name: string; male: number; female: number }[];
+  recent?: { at: string; gender: 'male' | 'female'; card_no: string | null; name: string | null }[];
 }
 
 export class SupabaseBackend implements Backend {

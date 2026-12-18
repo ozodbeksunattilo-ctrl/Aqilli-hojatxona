@@ -67,6 +67,8 @@ export const DEFAULT_CARD_NAMES: Record<string, string> = { ADC3EDAF: 'Ali', '01
 
 export interface CardStat { card_no: string; name: string; male: number; female: number; total: number }
 
+export interface RecentPassage { at: string; gender: Gender; card_no: string | null; name: string | null }
+
 export const DEFAULT_HARDWARE: HardwareConfig = { mode: 'serial', port: 'auto', baud: 115200, lan: [], lanUser: 'admin', lanPassword: '' };
 
 export function hashPassword(password: string) {
@@ -378,17 +380,37 @@ export class Core extends EventEmitter<CoreEvents> {
     this.live('events');
   }
 
-  /** Visitors per card between two business days (inclusive); named cards are listed even with 0. */
+  /**
+   * Visitors per person between two business days (inclusive): the cards with the same owner name
+   * are added up (`card_no` lists them). Named cards are listed even with 0.
+   */
   cardStats(from: string, to: string): CardStat[] {
     const names = this.cardNames();
     const rows = this.db.prepare(
       "SELECT card_no, SUM(gender = 'male') AS male, SUM(gender = 'female') AS female FROM events WHERE day BETWEEN ? AND ? AND card_no IS NOT NULL GROUP BY card_no",
     ).all(from, to) as unknown as { card_no: string; male: number; female: number }[];
-    const byCard = new Map(rows.map((r) => [r.card_no, r]));
-    for (const card of Object.keys(names)) if (!byCard.has(card)) byCard.set(card, { card_no: card, male: 0, female: 0 });
-    return [...byCard.values()]
-      .map((r) => ({ card_no: r.card_no, name: names[r.card_no] ?? r.card_no, male: Number(r.male), female: Number(r.female), total: Number(r.male) + Number(r.female) }))
+    const counts = new Map(rows.map((r) => [r.card_no, r]));
+    const byName = new Map<string, CardStat & { cards: string[] }>();
+    for (const card of new Set([...Object.keys(names), ...counts.keys()])) {
+      const name = names[card] ?? card;
+      const c = counts.get(card);
+      const x = byName.get(name) ?? { card_no: '', name, male: 0, female: 0, total: 0, cards: [] };
+      x.cards.push(card);
+      x.male += Number(c?.male ?? 0);
+      x.female += Number(c?.female ?? 0);
+      x.total = x.male + x.female;
+      byName.set(name, x);
+    }
+    return [...byName.values()]
+      .map(({ cards, ...r }) => ({ ...r, card_no: cards.sort().join(', ') }))
       .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  }
+
+  /** Newest passages first, with the name of the card that let the visitor through. */
+  recentPassages(limit = 30): RecentPassage[] {
+    const names = this.cardNames();
+    const rows = this.db.prepare('SELECT occurred_at, gender, card_no FROM events ORDER BY id DESC LIMIT ?').all(Math.min(limit, 200)) as unknown as { occurred_at: string; gender: Gender; card_no: string | null }[];
+    return rows.map((r) => ({ at: r.occurred_at, gender: r.gender, card_no: r.card_no, name: r.card_no ? names[r.card_no] ?? r.card_no : null }));
   }
 
   /** Same as cardStats, one row per business day (only days with visitors) — for the bot and the website. */
