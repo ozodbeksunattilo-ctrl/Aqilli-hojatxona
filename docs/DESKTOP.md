@@ -69,7 +69,26 @@ Bulut 2 daqiqadan ko'p ochilmasa, dastur botni o'zi qabul qila boshlaydi (long p
 
 ## 3. Turniketni kompyuterga ulash
 
-### Qanday ishlaydi
+### LAN orqali (Dahua kontrolleri bor turniket)
+Turniketda Dahua kontrolleri bo'lsa (masalan **DHI-ASI2212J**: ko'k chiroqli qora karta o'quvchi),
+Arduino kerak emas: kontroller LAN kabel bilan kassa kompyuteriga ulanadi.
+
+1. Kontroller IP manzilini bilib oling (bizda erkaklar turniketi: `192.168.1.210`).
+2. Kompyuterning Ethernet ulanishiga shu tarmoqdan manzil bering. Administrator PowerShell'da:
+   `New-NetIPAddress -InterfaceAlias Ethernet -IPAddress 192.168.1.250 -PrefixLength 24`
+   (Wi-Fi internetga ta'sir qilmaydi).
+3. Dasturda **Sozlamalar → Turniket ulanishi → LAN (Dahua)**: turniket IP manzili, login (`admin`) va
+   kontroller parolini yozib, **«Saqlash va ulash»** ni bosing. Bir necha soniyada «Ulangan» chiqadi.
+
+Nima sanaladi: kontroller **qabul qilgan har bir karta** = 1 tashrif. Rad etilgan karta va pult/tugma
+bilan ochish sanalmaydi, faqat jurnalga yoziladi. Kontroller har bir kartani o'z xotirasida saqlaydi,
+shuning uchun kompyuter o'chiq yoki kabel uzilgan paytdagi kartalar ham keyin (ulanganda) sanaladi.
+Birinchi ulanishda kontrollerdagi eski yozuvlar sanalmaydi.
+
+> Parol noto'g'ri bo'lsa, dastur qayta urinmaydi (Dahua bir necha xato urinishdan keyin akkauntni
+> bloklaydi). To'g'ri parolni yozib, yana «Saqlash va ulash» ni bosing.
+
+### USB adapter orqali: qanday ishlaydi
 Kassir pul olgach pultdagi tugmani bosadi, turniketda yashil strelka yonadi, odam o'tganda
 planka 120° aylanadi. Turniket platasi har bir **to'liq aylanish** uchun «o'tdi» (PASS) signalini beradi.
 Dastur faqat shu signalni sanaydi. **Pultdagi tugmani bosish sanalmaydi**: tugma bosilib, odam

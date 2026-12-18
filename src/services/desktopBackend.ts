@@ -4,6 +4,7 @@
  * the SQLite database, the turnstile USB link and the Telegram bot.
  */
 import { BackendError, type Backend, type LiveTopic } from './backend';
+import type { CardRow } from '@/components/dashboard/CardsTable';
 import type {
   ActiveShift, ActivityLog, DailyReport, DailyStat, Device, DeviceLog, EmployeePerformance, EntryEvent,
   HourStat, Profile, Settings, Shift, ShiftFilter, TodaySummary,
@@ -23,9 +24,13 @@ declare global {
 export const isDesktop = () => typeof window !== 'undefined' && Boolean(window.desktop);
 
 export interface HardwareConfig {
-  mode: 'serial' | 'simulator' | 'off';
+  mode: 'serial' | 'lan' | 'simulator' | 'off';
   port: string;
   baud: number;
+  /** LAN (Dahua controller): one IP per turnstile, channel 1 = men, 2 = women */
+  lan: { host: string; channel: number }[];
+  lanUser: string;
+  lanPassword: string;
 }
 
 export interface DesktopStatus {
@@ -151,6 +156,8 @@ export class DesktopBackend implements Backend {
   listSerialPorts = () => this.call<SerialPortInfo[]>('listSerialPorts');
   setHardware = (patch: Partial<HardwareConfig>) => this.call<HardwareConfig>('setHardware', patch);
   swapChannels = () => this.call<void>('swapChannels');
+  getCardStats = (from: string, to: string) => this.call<CardRow[]>('getCardStats', from, to);
+  setCardName = (card: string, name: string) => this.call<void>('setCardName', card, name);
   setTelegramToken = (token: string) => this.call<DesktopStatus['bot']>('setTelegramToken', token);
   telegramContacts = () => this.call<TelegramContact[]>('telegramContacts');
   setOpenAtLogin = (on: boolean) => this.call<void>('setOpenAtLogin', on);

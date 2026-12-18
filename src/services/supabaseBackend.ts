@@ -17,6 +17,15 @@ function fail(error: { message: string; code?: string; hint?: string | null } | 
   throw new BackendError(msg, error?.hint ?? error?.code);
 }
 
+export interface KassaSnapshot {
+  /** null until the PC has uploaded once */
+  at: string | null;
+  timezone?: string;
+  activeShift?: { id: string; name: string; total: number } | null;
+  days?: { day: string; male: number; female: number; unassigned: number }[];
+  cards?: { day: string; card_no: string; name: string; male: number; female: number }[];
+}
+
 export class SupabaseBackend implements Backend {
   readonly kind = 'supabase' as const;
   readonly db: SupabaseClient;
@@ -255,6 +264,11 @@ export class SupabaseBackend implements Backend {
     return () => {
       void this.db.removeChannel(channel);
     };
+  }
+
+  /** What the cash-desk PC counted (its last upload to the cloud), see api/kassa.ts. */
+  getKassa() {
+    return this.invoke<KassaSnapshot>('kassa', {});
   }
 
   hardwareEndpoint() {

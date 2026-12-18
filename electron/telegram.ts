@@ -296,7 +296,7 @@ export class TelegramBot {
   }
 
   private onLinkStatus(s: LinkStatus) {
-    if (s.mode !== 'serial') {
+    if (s.mode !== 'serial' && s.mode !== 'lan') {
       this.offlineSince = null;
       return;
     }
@@ -306,7 +306,7 @@ export class TelegramBot {
         setTimeout(() => {
           if (this.offlineSince && !this.link.status.connected && !this.offlineAlerted && Date.now() - this.offlineSince >= 60_000) {
             this.offlineAlerted = true;
-            this.notify(`🔌 <b>Turniket uzildi</b>\nKompyuter USB adapterni ko‘rmayapti. O‘tishlar sanalmayapti!\nSabab: ${esc(s.error ?? 'noma’lum')}`);
+            this.notify(`🔌 <b>Turniket uzildi</b>\n${s.mode === 'lan' ? 'Kompyuter turniketni LAN orqali ko‘rmayapti' : 'Kompyuter USB adapterni ko‘rmayapti'}. O‘tishlar sanalmayapti!\nSabab: ${esc(s.error ?? 'noma’lum')}`);
           }
         }, 61_000);
       }
@@ -366,6 +366,7 @@ export class TelegramBot {
       })),
       days: this.core.dayTotals(from, today),
       employees: this.core.listUsers().filter((u) => u.role === 'employee').map((u) => ({ id: u.id, name: u.full_name, is_active: u.is_active })),
+      cards: this.core.cardDays(from, today).map(({ day, card_no, name, male, female }) => ({ day, card_no, name, male, female })),
     };
   }
 
@@ -380,6 +381,8 @@ export class TelegramBot {
     const lines = ['⚙️ <b>Turniket holati</b>', ''];
     lines.push(link.mode === 'simulator' ? '🧪 Simulyator rejimi (haqiqiy turniket ulanmagan)'
       : link.mode === 'off' ? '⛔️ Turniket o‘chirilgan (sozlamalarda)'
+      : link.mode === 'lan'
+        ? (link.connected ? `🔌 Turniket LAN orqali ulangan (${esc(link.port ?? '')})` : `🔴 Turniket LAN orqali ulanmagan${link.error ? `\n${esc(link.error)}` : ''}`)
       : link.connected ? `🔌 USB adapter ulangan (${esc(link.port ?? '')})` : `🔴 USB adapter ulanmagan${link.error ? `\n${esc(link.error)}` : ''}`);
     lines.push('');
     for (const d of this.core.listDevices()) {

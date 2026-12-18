@@ -8,7 +8,7 @@ import { useT } from '@/i18n/I18nProvider';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Badge, LiveDot } from '@/components/ui/Badge';
-import { Field, Select, Segmented } from '@/components/ui/Field';
+import { Field, Input, Select, Segmented } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import type { Device } from '@/types/domain';
 
@@ -65,6 +65,9 @@ export function TurnstilePanel({ devices }: { devices: Device[] }) {
   };
 
   const channelOf = (d: Device) => (d as Device & { channel?: number }).channel;
+  const hostOf = (channel: number) => draft.lan.find((c) => c.channel === channel)?.host ?? '';
+  const setHost = (channel: number, host: string) =>
+    setDraft({ ...draft, lan: [...draft.lan.filter((c) => c.channel !== channel), { host, channel }].sort((a, b) => a.channel - b.channel) });
 
   return (
     <Card>
@@ -77,8 +80,9 @@ export function TurnstilePanel({ devices }: { devices: Device[] }) {
       <CardBody className="space-y-5 text-sm">
         <Segmented<HardwareConfig['mode']>
           value={draft.mode}
-          onChange={(mode) => void save({ mode })}
+          onChange={(mode) => (mode === 'lan' && !draft.lan.some((c) => c.host) ? setDraft({ ...draft, mode }) : void save({ mode }))}
           options={[
+            { value: 'lan', label: t('LAN (Dahua)') },
             { value: 'serial', label: t('USB adapter') },
             { value: 'simulator', label: t('Simulator (test)') },
             { value: 'off', label: t('Off') },
@@ -109,6 +113,34 @@ export function TurnstilePanel({ devices }: { devices: Device[] }) {
               {link?.error && !link.connected && (<><dt className="text-subtle">{t('Problem')}</dt><dd className="text-danger">{link.error}</dd></>)}
             </dl>
           </div>
+        )}
+
+        {draft.mode === 'lan' && (
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save({ lan: draft.lan.filter((c) => c.host.trim()) }); }}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[...devices].sort((a, b) => (channelOf(a) ?? 0) - (channelOf(b) ?? 0)).map((d) => (
+                <Field key={d.id} label={`${d.restroom_type === 'male' ? '🚹' : '🚺'} ${d.device_name}: ${t('IP address')}`}>
+                  <Input className="font-mono notranslate" inputMode="decimal" placeholder="192.168.1.210" value={hostOf(channelOf(d) ?? 0)}
+                    onChange={(e) => setHost(channelOf(d) ?? 0, e.target.value)} />
+                </Field>
+              ))}
+              <Field label={t('Turnstile login')}>
+                <Input className="notranslate" autoComplete="off" value={draft.lanUser} onChange={(e) => setDraft({ ...draft, lanUser: e.target.value })} />
+              </Field>
+              <Field label={t('Turnstile password')}>
+                <Input type="password" autoComplete="new-password" value={draft.lanPassword} onChange={(e) => setDraft({ ...draft, lanPassword: e.target.value })} />
+              </Field>
+            </div>
+            <p className="text-xs text-subtle">{t('Leave the IP empty for a turnstile that has no controller. Every accepted card swipe counts as one visitor.')}</p>
+            <Button type="submit" disabled={busy}>{t('Save and connect')}</Button>
+            <dl className="grid grid-cols-[140px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
+              <dt className="text-subtle">{t('Controller')}</dt>
+              <dd className="font-mono notranslate">{link?.firmware ?? '—'}</dd>
+              <dt className="text-subtle">{t('Last signal')}</dt>
+              <dd>{relativeTime(link?.lastMessageAt ?? null)}</dd>
+              {link?.error && !link.connected && (<><dt className="text-subtle">{t('Problem')}</dt><dd className="text-danger">{link.error}</dd></>)}
+            </dl>
+          </form>
         )}
 
         {draft.mode === 'simulator' && (

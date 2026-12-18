@@ -131,10 +131,10 @@ export function EmployeeDashboard() {
       </motion.div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <LiveCounterCard gender="male" active={Boolean(mine)} shiftCount={mine ? mine.male_count : active.data ? 0 : undefined}
-          todayCount={today.data?.male} deviceOnline={online('MEN-001')} />
         <LiveCounterCard gender="female" active={Boolean(mine)} shiftCount={mine ? mine.female_count : active.data ? 0 : undefined}
           todayCount={today.data?.female} deviceOnline={online('WOMEN-001')} />
+        <LiveCounterCard gender="male" active={Boolean(mine)} shiftCount={mine ? mine.male_count : active.data ? 0 : undefined}
+          todayCount={today.data?.male} deviceOnline={online('MEN-001')} />
       </div>
 
       <div className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">

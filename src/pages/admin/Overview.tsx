@@ -1,7 +1,7 @@
-import { CalendarCheck, Clock, LayoutDashboard, Mars, Radio, Square, Timer, User, Users, Venus } from '@/components/ui/icons';
+import { CalendarCheck, Clock, CreditCard, LayoutDashboard, Mars, Monitor, Radio, Square, Timer, User, Users, Venus } from '@/components/ui/icons';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { backend, errorMessage } from '@/services';
+import { backend, desktop, errorMessage, web } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
 import { useNow } from '@/hooks/useNow';
 import { useSettings } from '@/hooks/useSettings';
@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/Spinner';
 import { useToast } from '@/components/ui/Toast';
 import { AnimatedNumber, EmptyState, ErrorNote, PageHeader, StatCard, ThLabel } from '@/components/ui/misc';
 import { ShiftsTable } from '@/components/dashboard/ShiftsTable';
+import { CardsTable, type CardRow } from '@/components/dashboard/CardsTable';
 import type { ActiveShift } from '@/types/domain';
 
 type Period = 'today' | 'month' | 'all';
@@ -37,6 +38,45 @@ export default function Overview() {
   const [period, setPeriod] = useState<Period>('today');
   const from = period === 'today' ? today : period === 'month' ? monthFrom : ALL_FROM;
   const perf = useAsync(() => backend.getEmployeePerformance(from, today), [from, today], { live: ['shifts', 'events'], pollMs: 30_000 });
+
+  // Cards (one per shift employee): the PC counts them itself; the website mirrors the PC's last upload.
+  const [cardPeriod, setCardPeriod] = useState<Period>('today');
+  const cardFrom = cardPeriod === 'today' ? today : cardPeriod === 'month' ? monthFrom : ALL_FROM;
+  const pcCards = useAsync(() => (desktop ? desktop.getCardStats(cardFrom, today) : Promise.resolve(null)), [cardFrom, today], { live: ['events'], pollMs: 30_000 });
+  const kassa = useAsync(() => (web ? web.getKassa() : Promise.resolve(null)), [], { pollMs: 10_000 });
+  const kassaCards: CardRow[] | undefined = kassa.data ? (() => {
+    const by = new Map<string, CardRow>();
+    for (const c of kassa.data.cards ?? []) {
+      if (c.day < cardFrom || c.day > today) continue;
+      const r = by.get(c.card_no) ?? { card_no: c.card_no, name: c.name, male: 0, female: 0, total: 0 };
+      r.male += c.male;
+      r.female += c.female;
+      r.total += c.male + c.female;
+      by.set(c.card_no, r);
+    }
+    return [...by.values()].sort((a, b) => b.total - a.total);
+  })() : undefined;
+  const kassaToday = kassa.data?.days?.find((d) => d.day === today);
+  const kassaFresh = kassa.data?.at ? Date.now() - Date.parse(kassa.data.at) < 60_000 : false;
+  const renameCard = async (card: string, name: string) => {
+    try {
+      await desktop!.setCardName(card, name);
+      await pcCards.reload();
+    } catch (e) {
+      toast.error(t('Update failed'), errorMessage(e));
+    }
+  };
+  const periodToggle = (value: Period, set: (p: Period) => void) => (
+    <div className="flex rounded-xl border bg-elevated/50 p-1">
+      {(['today', 'month', 'all'] as const).map((p) => (
+        <button key={p} type="button" onClick={() => set(p)}
+          className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
+            value === p ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg')}>
+          {t(p === 'today' ? 'Today' : p === 'month' ? 'This month' : 'All time')}
+        </button>
+      ))}
+    </div>
+  );
 
   const [forceEnd, setForceEnd] = useState<ActiveShift | null>(null);
   const [ending, setEnding] = useState(false);
@@ -74,6 +114,34 @@ export default function Overview() {
         <StatCard label={t('Shifts')} value={s ? s.completed_shifts + s.active_shifts : undefined} icon={<CalendarCheck />} accent="emerald" index={3}
           hint={s ? `${s.active_shifts} ${t('on shift now')} · ${s.completed_shifts} ${t('Ended today').toLowerCase()}` : undefined} />
       </div>
+
+      {/* Website: the cash-desk PC's counts (mirrored every 10 s) */}
+      {web && kassa.data?.at && (
+        <Card>
+          <CardHeader title={t('Cash-desk computer')} icon={<Monitor />} tone="tone-sky"
+            subtitle={t('Updated {time}', { time: formatTime(kassa.data.at) })}
+            action={kassaFresh ? <Badge tone="ok"><LiveDot /> {t('Online')}</Badge> : <Badge tone="danger" dot>{t('Offline')}</Badge>} />
+          <CardBody>
+            <div className="grid grid-cols-3 gap-4">
+              <StatCard label={t('Visitors today')} value={kassaToday ? kassaToday.male + kassaToday.female : 0} icon={<Users />} accent="violet" index={0} />
+              <StatCard label={t('Men')} value={kassaToday?.male ?? 0} icon={<Mars />} accent="male" index={1} />
+              <StatCard label={t('Women')} value={kassaToday?.female ?? 0} icon={<Venus />} accent="female" index={2} />
+            </div>
+          </CardBody>
+        </Card>
+      )}
+
+      {/* Visitors per card */}
+      {(desktop || (web && kassa.data?.at)) && (
+        <Card className="overflow-hidden">
+          <CardHeader title={t('Visitors by card')} subtitle={t('Each accepted card swipe at the turnstile is one visitor')} icon={<CreditCard />} tone="tone-amber"
+            action={periodToggle(cardPeriod, setCardPeriod)} />
+          <div className="mt-4">
+            <CardsTable rows={desktop ? pcCards.data ?? undefined : kassaCards} loading={desktop ? pcCards.loading : kassa.loading}
+              onRename={desktop ? renameCard : undefined} />
+          </div>
+        </Card>
+      )}
 
       {/* Active shift */}
       <Card>
@@ -116,17 +184,7 @@ export default function Overview() {
       {/* Visitors per employee */}
       <Card className="overflow-hidden">
         <CardHeader title={t('Visitors by employee')} subtitle={t('How many people entered during each employee’s shifts')} icon={<Users />} tone="tone-violet"
-          action={
-            <div className="flex rounded-xl border bg-elevated/50 p-1">
-              {(['today', 'month', 'all'] as const).map((p) => (
-                <button key={p} type="button" onClick={() => setPeriod(p)}
-                  className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
-                    period === p ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg')}>
-                  {t(p === 'today' ? 'Today' : p === 'month' ? 'This month' : 'All time')}
-                </button>
-              ))}
-            </div>
-          } />
+          action={periodToggle(period, setPeriod)} />
         <div className="mt-4 overflow-x-auto scrollbar-thin">
           <table className="table-base">
             <thead>

@@ -14,11 +14,15 @@ import { addDays, dayOf, localParts } from './time';
 export type LiveTopic = 'events' | 'shifts' | 'devices' | 'settings';
 
 export interface HardwareConfig {
-  /** serial: USB adapter on a COM port · simulator: test buttons, no hardware · off */
-  mode: 'serial' | 'simulator' | 'off';
+  /** serial: USB adapter on a COM port · lan: Dahua controller over Ethernet · simulator: test buttons, no hardware · off */
+  mode: 'serial' | 'lan' | 'simulator' | 'off';
   /** 'auto' finds the adapter by its HELLO reply */
   port: string;
   baud: number;
+  /** lan: one Dahua controller per turnstile, `channel` = the device it counts for (1 men, 2 women) */
+  lan: { host: string; channel: number }[];
+  lanUser: string;
+  lanPassword: string;
 }
 
 export interface CoreEvents {
@@ -58,7 +62,12 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Shift accounts created on the first start (one per daily shift). Passwords are changed in Xodimlar. */
 export const DEFAULT_SHIFT_ACCOUNTS = [1, 2, 3].map((n) => ({ username: `smena${n}`, full_name: `${n}-smena`, password: 'smena123' }));
 
-export const DEFAULT_HARDWARE: HardwareConfig = { mode: 'serial', port: 'auto', baud: 115200 };
+/** Names of the cards swiped at the turnstiles (one card per shift employee); renamed in Bosh sahifa. */
+export const DEFAULT_CARD_NAMES: Record<string, string> = { ADC3EDAF: 'Ali', '01020304': 'Vali', '04F01A52': 'G‘ani' };
+
+export interface CardStat { card_no: string; name: string; male: number; female: number; total: number }
+
+export const DEFAULT_HARDWARE: HardwareConfig = { mode: 'serial', port: 'auto', baud: 115200, lan: [], lanUser: 'admin', lanPassword: '' };
 
 export function hashPassword(password: string) {
   const salt = randomBytes(16);
@@ -289,7 +298,7 @@ export class Core extends EventEmitter<CoreEvents> {
    * The only way a visitor is counted: the turnstile reported a completed rotation.
    * Idempotent on eventId, so a re-sent message from the adapter is never counted twice.
    */
-  ingestPassage(input: { channel: number; eventId: string; source: 'hardware' | 'simulated'; detail?: Record<string, unknown> }) {
+  ingestPassage(input: { channel: number; eventId: string; source: 'hardware' | 'simulated'; cardNo?: string; detail?: Record<string, unknown> }) {
     const device = this.db.prepare('SELECT * FROM devices WHERE channel = ?').get(input.channel) as Device | undefined;
     if (!device) {
       this.deviceLog(null, input.eventId, 'passage_confirmed', 'rejected_unknown_device', input.source, { channel: input.channel });
@@ -312,8 +321,8 @@ export class Core extends EventEmitter<CoreEvents> {
       const { day, hour } = localParts(now, this.tz);
       const attribution = active ? 'live' : 'unassigned';
       const info = this.db.prepare(
-        'INSERT INTO events (event_id, shift_id, device_id, gender, occurred_at, day, hour, source, attribution) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      ).run(input.eventId, active?.id ?? null, device.id, gender, now.toISOString(), day, hour, input.source, attribution);
+        'INSERT INTO events (event_id, shift_id, device_id, gender, occurred_at, day, hour, source, attribution, card_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ).run(input.eventId, active?.id ?? null, device.id, gender, now.toISOString(), day, hour, input.source, attribution, input.cardNo ?? null);
       if (active) {
         this.db.prepare(`UPDATE shifts SET ${gender === 'male' ? 'male_count = male_count + 1' : 'female_count = female_count + 1'} WHERE id = ?`).run(active.id);
       }
@@ -340,6 +349,60 @@ export class Core extends EventEmitter<CoreEvents> {
   /** Adapter heartbeat: every device wired to it is reachable. */
   heartbeat(firmware: string | null) {
     this.db.prepare("UPDATE devices SET last_seen = ?, firmware_version = COALESCE(?, firmware_version) WHERE status != 'disabled'").run(nowIso(), firmware);
+    this.live('devices');
+  }
+
+  // ------------------------------------------------------------------ cards
+  /** Placeholder names < names entered on the turnstile controllers < names edited in the app. */
+  cardNames(): Record<string, string> {
+    const device = this.getKv<Record<string, string>>('card_names_device', {});
+    const defaults = Object.keys(device).length ? {} : DEFAULT_CARD_NAMES;
+    return { ...defaults, ...device, ...this.getKv<Record<string, string>>('card_names', {}) };
+  }
+
+  mergeDeviceCardNames(names: Record<string, string>) {
+    const current = this.getKv<Record<string, string>>('card_names_device', {});
+    const next = { ...current, ...names };
+    if (JSON.stringify(next) === JSON.stringify(current)) return;
+    this.setKv('card_names_device', next);
+    this.live('events');
+  }
+
+  setCardName(me: Profile, cardNo: string, name: string) {
+    const card = cardNo.trim().toUpperCase();
+    const clean = name.trim().slice(0, 60);
+    if (!card) throw new AppError('Karta raqami yo‘q');
+    if (!clean) throw new AppError('Ism kiriting');
+    this.setKv('card_names', { ...this.getKv<Record<string, string>>('card_names', {}), [card]: clean });
+    this.log(me.id, 'card.renamed', { card, name: clean });
+    this.live('events');
+  }
+
+  /** Visitors per card between two business days (inclusive); named cards are listed even with 0. */
+  cardStats(from: string, to: string): CardStat[] {
+    const names = this.cardNames();
+    const rows = this.db.prepare(
+      "SELECT card_no, SUM(gender = 'male') AS male, SUM(gender = 'female') AS female FROM events WHERE day BETWEEN ? AND ? AND card_no IS NOT NULL GROUP BY card_no",
+    ).all(from, to) as unknown as { card_no: string; male: number; female: number }[];
+    const byCard = new Map(rows.map((r) => [r.card_no, r]));
+    for (const card of Object.keys(names)) if (!byCard.has(card)) byCard.set(card, { card_no: card, male: 0, female: 0 });
+    return [...byCard.values()]
+      .map((r) => ({ card_no: r.card_no, name: names[r.card_no] ?? r.card_no, male: Number(r.male), female: Number(r.female), total: Number(r.male) + Number(r.female) }))
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  }
+
+  /** Same as cardStats, one row per business day (only days with visitors) — for the bot and the website. */
+  cardDays(from: string, to: string): (CardStat & { day: string })[] {
+    const names = this.cardNames();
+    const rows = this.db.prepare(
+      "SELECT day, card_no, SUM(gender = 'male') AS male, SUM(gender = 'female') AS female FROM events WHERE day BETWEEN ? AND ? AND card_no IS NOT NULL GROUP BY day, card_no ORDER BY day",
+    ).all(from, to) as unknown as { day: string; card_no: string; male: number; female: number }[];
+    return rows.map((r) => ({ day: r.day, card_no: r.card_no, name: names[r.card_no] ?? r.card_no, male: Number(r.male), female: Number(r.female), total: Number(r.male) + Number(r.female) }));
+  }
+
+  /** LAN controller answered: only the turnstile it counts for is reachable. */
+  touchChannel(channel: number, firmware: string | null) {
+    this.db.prepare("UPDATE devices SET last_seen = ?, firmware_version = COALESCE(?, firmware_version) WHERE channel = ? AND status != 'disabled'").run(nowIso(), firmware, channel);
     this.live('devices');
   }
 
@@ -566,11 +629,18 @@ export class Core extends EventEmitter<CoreEvents> {
 
   setHardware(me: Profile, patch: Partial<HardwareConfig>) {
     const next = { ...this.hardware(), ...patch };
-    if (!['serial', 'simulator', 'off'].includes(next.mode)) throw new AppError('Noto‘g‘ri rejim');
+    if (!['serial', 'lan', 'simulator', 'off'].includes(next.mode)) throw new AppError('Noto‘g‘ri rejim');
     next.baud = Number(next.baud) || 115200;
     next.port = String(next.port || 'auto');
+    next.lan = (Array.isArray(next.lan) ? next.lan : [])
+      .map((c) => ({ host: String(c?.host ?? '').trim(), channel: Number(c?.channel) }))
+      .filter((c) => c.host && [1, 2].includes(c.channel));
+    if (next.lan.some((c) => !/^[\w.-]+$/.test(c.host))) throw new AppError('IP manzil noto‘g‘ri');
+    next.lanUser = String(next.lanUser ?? '').trim() || 'admin';
+    next.lanPassword = String(next.lanPassword ?? '');
+    if (next.mode === 'lan' && next.lan.length === 0) throw new AppError('Turniket IP manzilini kiriting');
     this.setKv('hardware', next);
-    this.log(me.id, 'hardware.updated', next as unknown as Record<string, unknown>);
+    this.log(me.id, 'hardware.updated', { ...next, lanPassword: next.lanPassword ? '***' : '' });
     this.live('devices');
     return next;
   }

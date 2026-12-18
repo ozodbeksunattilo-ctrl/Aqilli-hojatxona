@@ -27,6 +27,7 @@ export const Bell = make(P.BellRinging);
 export const Bot = make(P.Robot);
 export const Building2 = make(P.Buildings);
 export const Cable = make(P.Plugs);
+export const CreditCard = make(P.IdentificationCard);
 export const CalendarCheck = make(P.CalendarCheck);
 export const CalendarClock = make(P.CalendarDots);
 export const CalendarDays = make(P.Calendar);

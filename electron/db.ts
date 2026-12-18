@@ -98,6 +98,15 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX outbox_pending ON outbox(sent_at, next_try);
   `,
+  // v2: card that let the visitor through (LAN controllers), for the per-card (per-employee) counts
+  `
+  ALTER TABLE events ADD COLUMN card_no TEXT;
+  CREATE INDEX events_card ON events(day, card_no);
+  UPDATE events SET card_no = (
+    SELECT upper(json_extract(l.detail, '$.card')) FROM device_logs l
+    WHERE l.event_id = events.event_id AND l.event_type = 'passage_confirmed' AND json_extract(l.detail, '$.card') != '' LIMIT 1
+  );
+  `,
 ];
 
 export function openDatabase(file: string): DB {

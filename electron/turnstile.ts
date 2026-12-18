@@ -12,6 +12,24 @@
  */
 import { EventEmitter } from 'node:events';
 import type { Core, HardwareConfig } from './core';
+import { DahuaAuthError, DahuaClient, type DahuaRecord } from './dahua';
+
+interface LanState {
+  host: string;
+  channel: number;
+  client: DahuaClient;
+  serial: string | null;
+  model: string | null;
+  ok: boolean;
+  error: string | null;
+  busy: boolean;
+  namesAt: number;
+  /** wrong password: stop until the settings are saved again */
+  locked: boolean;
+}
+
+/** Last swipe record already handled, per controller (keyed by serial number). */
+interface LanCursor { time: number; recNo: number }
 
 export interface LinkStatus {
   mode: HardwareConfig['mode'];
@@ -45,6 +63,8 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
   private simTimer: NodeJS.Timeout | null = null;
   private stopped = true;
   private connecting = false;
+  /** bumped on every restart so a poll still in flight from the old config does nothing */
+  private generation = 0;
   status: LinkStatus = { mode: 'off', connected: false, port: null, firmware: null, lastMessageAt: null, error: null };
 
   constructor(private core: Core) {
@@ -79,10 +99,12 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
       void this.connectLoop();
       this.timer = setInterval(() => void this.connectLoop(), 5000);
     }
+    if (cfg.mode === 'lan') this.startLan(cfg);
   }
 
   async stop() {
     this.stopped = true;
+    this.generation++;
     if (this.timer) clearInterval(this.timer);
     if (this.simTimer) clearInterval(this.simTimer);
     this.timer = this.simTimer = null;
@@ -204,6 +226,87 @@ export class TurnstileLink extends EventEmitter<{ status: [LinkStatus] }> {
         break;
       default:
         break;
+    }
+  }
+
+  // ------------------------------------------------------------------ LAN (Dahua controller)
+  private startLan(cfg: HardwareConfig) {
+    if (cfg.lan.length === 0) {
+      this.setStatus({ error: 'Turniket IP manzili kiritilmagan' });
+      return;
+    }
+    const gen = this.generation;
+    const states: LanState[] = cfg.lan.map((c) => ({
+      host: c.host, channel: c.channel, client: new DahuaClient(c.host, cfg.lanUser, cfg.lanPassword),
+      serial: null, model: null, ok: false, error: null, busy: false, namesAt: 0, locked: false,
+    }));
+    this.setStatus({ port: states.map((s) => s.host).join(', ') });
+    const tick = async (s: LanState) => {
+      if (this.stopped || gen !== this.generation || s.busy || s.locked) return;
+      s.busy = true;
+      try {
+        if (!s.serial) Object.assign(s, await s.client.systemInfo().then((i) => ({ serial: i.serial, model: i.model })));
+        if (Date.now() - s.namesAt > 60_000) {
+          // Names typed in on the controller (Person Management) are the card owners' names.
+          this.core.mergeDeviceCardNames(await s.client.cardNames());
+          s.namesAt = Date.now();
+        }
+        await this.pullRecords(s, gen);
+        s.ok = true;
+        s.error = null;
+        if (gen === this.generation) this.core.touchChannel(s.channel, s.model);
+      } catch (err) {
+        s.ok = false;
+        s.locked = err instanceof DahuaAuthError;
+        s.error = `${s.host}: ${String((err as Error).message ?? err)}`;
+      } finally {
+        s.busy = false;
+      }
+      if (gen !== this.generation) return;
+      const connected = states.every((x) => x.ok);
+      const error = states.find((x) => x.error)?.error ?? null;
+      const firmware = [...new Set(states.map((x) => x.model).filter(Boolean))].join(', ') || null;
+      if (s.ok) this.status.lastMessageAt = new Date().toISOString();
+      if (connected !== this.status.connected || error !== this.status.error || firmware !== this.status.firmware) {
+        this.setStatus({ connected, error, firmware });
+      }
+    };
+    for (const s of states) void tick(s);
+    this.timer = setInterval(() => states.forEach((s) => void tick(s)), 1500);
+  }
+
+  /**
+   * Reads the controller's swipe log from the saved cursor on. A granted card swipe is one visitor;
+   * denied cards and remote/button openings are only logged. Records made while the PC was off are
+   * caught up on the next start; the event id makes a re-read harmless.
+   */
+  private async pullRecords(s: LanState, gen: number) {
+    const key = `dahua_cursor:${s.serial}`;
+    let cursor = this.core.getKv<LanCursor | null>(key, null);
+    if (!cursor) {
+      // First contact: start after the newest record so the controller's old history is not counted.
+      cursor = { time: Math.floor(Date.now() / 1000) - 2 * 86400, recNo: 0 };
+      for (let page = 0; page < 50; page++) {
+        const recs = await s.client.recordsSince(cursor.time, 1000);
+        const last = recs.at(-1);
+        if (last) cursor = { time: last.createTime, recNo: last.recNo };
+        if (recs.length < 1000) break;
+      }
+      this.core.setKv(key, cursor);
+      return;
+    }
+    const isNew = (r: DahuaRecord) => r.createTime > cursor!.time || (r.createTime === cursor!.time && r.recNo > cursor!.recNo);
+    const fresh = (await s.client.recordsSince(cursor.time)).filter(isNew);
+    for (const r of fresh) {
+      if (gen !== this.generation) return;
+      const detail = { recNo: r.recNo, card: r.cardNo, user: r.userId, method: r.method, at: new Date(r.createTime * 1000).toISOString() };
+      if (r.status === 1 && r.cardNo) {
+        this.core.ingestPassage({ channel: s.channel, eventId: `dahua-${s.serial}-${r.recNo}-${r.createTime}`, source: 'hardware', cardNo: r.cardNo.toUpperCase(), detail });
+      } else {
+        this.core.logSignal(s.channel, r.status === 1 ? 'opened_without_card' : 'card_denied', detail);
+      }
+      cursor = { time: r.createTime, recNo: r.recNo };
+      this.core.setKv(key, cursor);
     }
   }
 

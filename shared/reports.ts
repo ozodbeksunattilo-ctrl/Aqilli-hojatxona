@@ -23,6 +23,9 @@ export interface ReportDay { day: string; male: number; female: number; unassign
 
 export interface ReportEmployee { id: string; name: string; is_active: boolean }
 
+/** Visitors let through with one card on one day (each shift employee has a card). */
+export interface ReportCardDay { day: string; card_no: string; name: string; male: number; female: number }
+
 export interface ReportData {
   timezone: string;
   business: string;
@@ -30,6 +33,8 @@ export interface ReportData {
   shifts: ReportShift[];
   days: ReportDay[];
   employees: ReportEmployee[];
+  /** cash-desk PC only (LAN card readers) */
+  cards?: ReportCardDay[];
 }
 
 export type ReportViews = Record<Exclude<ViewKey, 'device'>, string>;
@@ -61,6 +66,7 @@ export function mergeReportData(a: ReportData, b: ReportData): ReportData {
     shifts: [...a.shifts, ...b.shifts.map((s) => ({ ...s, employee_id: alias.get(s.employee_id) ?? s.employee_id }))],
     days: [...days.values()],
     employees,
+    cards: a.cards ?? b.cards,
   };
 }
 
@@ -90,6 +96,21 @@ export function createReports(data: ReportData, now = Date.now()) {
     { male: 0, female: 0, unassigned: 0 },
   );
 
+  /** «Kartalar bo‘yicha» lines for a day range; empty when the PC has no card readers. */
+  function cardLines(from: string, to: string) {
+    const by = new Map<string, { name: string; male: number; female: number }>();
+    for (const c of data.cards ?? []) {
+      if (c.day < from || c.day > to) continue;
+      const x = by.get(c.card_no) ?? { name: c.name, male: 0, female: 0 };
+      x.male += c.male;
+      x.female += c.female;
+      by.set(c.card_no, x);
+    }
+    if (by.size === 0) return [];
+    const rows = [...by.values()].sort((x, y) => y.male + y.female - (x.male + x.female));
+    return ['', '<b>Kartalar bo‘yicha</b>', ...rows.map((r) => `💳 <b>${esc(r.name)}</b> — ${num(r.male + r.female)} kishi (🚹 ${num(r.male)} · 🚺 ${num(r.female)})`)];
+  }
+
   function shiftBlock(s: ReportShift, i?: number) {
     const live = s.status === 'active';
     const when = live ? `${hhmm(s.start_time, tz)} dan · hozir ishlayapti` : `${hhmm(s.start_time, tz)} → ${hhmm(s.end_time!, tz)}`;
@@ -117,6 +138,7 @@ export function createReports(data: ReportData, now = Date.now()) {
     const shifts = newestFirst.filter((s) => startDay(s) === day).reverse();
     const lines = [title ?? `📊 <b>${day === today ? 'Bugun' : 'Kun'} · ${uzDay(day)}</b>`, header, counts(r.male, r.female)];
     if (r.unassigned) lines.push(`⚠️ Smenasiz o‘tganlar: <b>${num(r.unassigned)}</b>`);
+    lines.push(...cardLines(day, day));
     lines.push('', `<b>Smenalar (${shifts.length} ta)</b>`);
     if (shifts.length === 0) lines.push('Bu kunda smena bo‘lmagan.');
     shifts.forEach((s, i) => lines.push(shiftBlock(s, i + 1)));
@@ -135,6 +157,7 @@ export function createReports(data: ReportData, now = Date.now()) {
     const lines = [`📅 <b>${title}</b>`, `${uzDay(from, false)} — ${uzDay(to, false)}`, header, counts(male, female)];
     const active = days.filter((d) => d.total > 0);
     if (active.length) lines.push(`📈 Kunlik o‘rtacha: ${num((male + female) / Math.max(1, active.length))}`);
+    lines.push(...cardLines(from, to));
     lines.push('', '<b>Xodimlar</b>');
     if (perf.length === 0) lines.push('Smenalar bo‘lmagan.');
     for (const p of perf) {
