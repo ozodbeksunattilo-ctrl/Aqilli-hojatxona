@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UsbTurnstileBridge, type BridgeConfig } from '../../src/lib/usbBridge/bridge';
 import { LineSplitter, parseAdapterLine, passageEventId } from '../../src/lib/usbBridge/protocol';
+import type { WebSerial } from '../../src/lib/usbBridge/serialTypes';
 
 // ---------------------------------------------------------------- fakes
 class FakePort extends EventTarget {
@@ -81,7 +82,7 @@ function setup(opts: { port?: FakePort; storage?: ReturnType<typeof memoryStorag
     addEventListener() {},
     removeEventListener() {},
     dispatchEvent: () => true,
-  } as unknown as Serial;
+  } as unknown as WebSerial;
   if (opts.configured !== false && !storage.getItem('sr.usb.config.v1')) {
     storage.setItem('sr.usb.config.v1', JSON.stringify({ enabled: true, channels: CHANNELS }));
   }

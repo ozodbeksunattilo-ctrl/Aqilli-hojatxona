@@ -13,6 +13,7 @@
  * page and even when nobody is signed in.
  */
 import { ADAPTER_USB_VENDORS, FINAL_STATUSES, LineSplitter, parseAdapterLine, passageEventId } from './protocol';
+import type { WebSerial, WebSerialPort } from './serialTypes';
 
 export type Channel = '1' | '2';
 
@@ -61,7 +62,7 @@ export interface BridgeStatus {
 }
 
 export interface BridgeDeps {
-  serial: Serial | undefined;
+  serial: WebSerial | undefined;
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   fetch: typeof fetch;
   endpoint: () => string;
@@ -83,7 +84,7 @@ const RETRY_STEPS_MS = [2_000, 5_000, 10_000, 30_000, 60_000];
 export class UsbTurnstileBridge {
   private config: BridgeConfig;
   private queue: QueuedPassage[];
-  private port: SerialPort | null = null;
+  private port: WebSerialPort | null = null;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private writeChain: Promise<void> = Promise.resolve();
   private bootId: string | null = null;
@@ -216,7 +217,7 @@ export class UsbTurnstileBridge {
   /** Re-opens a port the user already approved in this browser (no permission prompt). */
   async autoConnect(): Promise<boolean> {
     if (!this.deps.serial || !this.configured || this.port || this.opening) return Boolean(this.port);
-    let ports: SerialPort[] = [];
+    let ports: WebSerialPort[] = [];
     try {
       ports = await this.deps.serial.getPorts();
     } catch {
@@ -239,7 +240,7 @@ export class UsbTurnstileBridge {
       return false;
     }
     if (this.port) return true;
-    let port: SerialPort;
+    let port: WebSerialPort;
     try {
       port = await this.deps.serial.requestPort({ filters: ADAPTER_USB_VENDORS.map((usbVendorId) => ({ usbVendorId })) });
     } catch {
@@ -255,7 +256,7 @@ export class UsbTurnstileBridge {
     return this.autoConnect();
   }
 
-  private async open(port: SerialPort): Promise<boolean> {
+  private async open(port: WebSerialPort): Promise<boolean> {
     if (this.port || this.opening) return Boolean(this.port);
     this.opening = true;
     this.set({ phase: 'connecting' });
@@ -290,7 +291,7 @@ export class UsbTurnstileBridge {
     }
   }
 
-  private async readLoop(port: SerialPort) {
+  private async readLoop(port: WebSerialPort) {
     const splitter = new LineSplitter();
     const decoder = new TextDecoder();
     try {
@@ -315,7 +316,7 @@ export class UsbTurnstileBridge {
     }
   }
 
-  private async handleLost(port: SerialPort) {
+  private async handleLost(port: WebSerialPort) {
     this.port = null;
     this.reader = null;
     this.bootId = null;
