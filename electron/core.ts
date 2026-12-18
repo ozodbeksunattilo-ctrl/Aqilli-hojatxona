@@ -196,6 +196,18 @@ export class Core extends EventEmitter<CoreEvents> {
     return { token, profile: toProfile(u) };
   }
 
+  /**
+   * The PC opens straight on the dashboard (no shifts, nobody signs in at the turnstile):
+   * a session for the first active administrator.
+   */
+  openSession() {
+    const u = this.db.prepare("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY created_at LIMIT 1").get() as UserRow | undefined;
+    if (!u) throw new AppError('Administrator hisobi topilmadi');
+    const token = randomBytes(32).toString('hex');
+    this.db.prepare('INSERT INTO sessions (token, user_id, created_at, last_used) VALUES (?, ?, ?, ?)').run(token, u.id, nowIso(), nowIso());
+    return { token, profile: toProfile(u) };
+  }
+
   /** True while the first-start admin/admin123 account still has its default password. */
   defaultAdminPassword() {
     const u = this.db.prepare("SELECT * FROM users WHERE username = 'admin' AND role = 'admin'").get() as UserRow | undefined;

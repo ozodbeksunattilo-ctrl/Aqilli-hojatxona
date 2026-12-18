@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { desktop } from '@/services';
 import {
   History,
   LayoutDashboard,
@@ -96,11 +97,14 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <div className="truncate text-xs capitalize text-subtle">@{profile?.username} · {profile?.role}</div>
           </div>
         </div>
-        <Button variant="danger" size="lg" icon={<LogOut className="h-4 w-4" />}
-          onClick={() => setConfirmSignOut(true)}
-          className="mt-3 w-full border-danger bg-danger text-white shadow-[0_8px_24px_-8px_rgb(var(--danger)/0.6)] hover:bg-danger/90">
-          {t('Sign out')}
-        </Button>
+        {/* The PC opens straight on the dashboard, there is nothing to sign out of. */}
+        {!desktop && (
+          <Button variant="danger" size="lg" icon={<LogOut className="h-4 w-4" />}
+            onClick={() => setConfirmSignOut(true)}
+            className="mt-3 w-full border-danger bg-danger text-white shadow-[0_8px_24px_-8px_rgb(var(--danger)/0.6)] hover:bg-danger/90">
+            {t('Sign out')}
+          </Button>
+        )}
       </div>
 
       <Modal open={confirmSignOut} onClose={() => setConfirmSignOut(false)} title={t('Do you really want to log out?')}

@@ -73,6 +73,7 @@ type Handler = (me: Profile | null, args: unknown[], token: string | null) => un
 const H: Record<string, [Access, Handler]> = {
   signIn: ['public', (_me, [u, p]) => core.signIn(String(u), String(p))],
   signOut: ['public', (_me, _a, token) => core.signOut(token)],
+  openSession: ['public', () => core.openSession()],
   currentProfile: ['public', (me) => me],
   defaultAdminPassword: ['public', () => core.defaultAdminPassword()],
 

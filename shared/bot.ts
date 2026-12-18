@@ -154,12 +154,11 @@ export function route(u: TgUpdate, snap: BotSnapshot, now = Date.now()): BotActi
         `👋 Salom, ${esc(m.from.first_name ?? 'admin')}!`,
         snap.header,
         'Pastdagi tugmalar orqali istalgan payt ko‘rasiz:',
-        '• kim smenada va nechta odam kirdi',
-        '• bugungi hamma smenalar',
-        '• kun / hafta / oy hisoboti',
-        '• har bir xodimning natijasi',
+        '• 📊 bugun nechta odam kirdi (🚹 / 🚺)',
+        '• 💳 kimning kartasi bilan nechta odam o‘tdi',
+        '• 📅 kun / hafta / oy hisoboti',
         '',
-        'Smena ochilganda va yopilganda xabar o‘zi keladi.',
+        'Har kuni kechqurun kunlik hisobot o‘zi keladi.',
         '⌨️ belgisi bilan tugmalarni ochib-yopasiz.',
         '👤 Yangi admin qo‘shish: <code>/admin ID</code>',
       ].join('\n'), BAR)];
@@ -183,33 +182,29 @@ export function route(u: TgUpdate, snap: BotSnapshot, now = Date.now()): BotActi
       if (snap.admins.includes(id)) return [...out, send(chat, `<code>${id}</code> allaqachon admin.`, BAR)];
       return [...out, { type: 'add_admin', userId: id, by: m.from.id }, send(chat, [
         `✅ <code>${id}</code> admin qilindi.`,
-        'Endi u botga /start yozsin — hisobotlar va smena xabarlari unga ham keladi.',
+        'Endi u botga /start yozsin — hisobotlar unga ham keladi.',
       ].join('\n'), BAR)];
     }
     case BTN.today:
     case '/bugun':
     case '/today':
-      return [...out, send(chat, snap.texts.today, BAR)];
+    // No shifts any more: the old shift and employee buttons (still on some keyboards) show today.
     case BTN.active:
     case OLD_BTN.active:
     case '/smena':
     case '/active':
-      return [...out, send(chat, snap.texts.active, activeButtons(snap) ?? BAR)];
-    case BTN.report:
-    case '/hisobot':
-    case '/report':
-      return [...out, send(chat, '📅 Qaysi davr uchun hisobot kerak?', REPORT_BUTTONS)];
     case BTN.employees:
     case '/xodimlar':
     case '/employees':
-      return [...out, send(chat, snap.texts.employees, snap.employees.length
-        ? { inline_keyboard: snap.employees.map((e) => [{ text: `👤 ${e.name}`, callback_data: `emp:${e.id}` }]) }
-        : BAR)];
     case BTN.shifts:
     case OLD_BTN.shifts:
     case '/smenalar':
     case '/shifts':
-      return [...out, send(chat, snap.texts.recent, BAR)];
+      return [...out, send(chat, snap.texts.today, BAR)];
+    case BTN.report:
+    case '/hisobot':
+    case '/report':
+      return [...out, send(chat, '📅 Qaysi davr uchun hisobot kerak?', REPORT_BUTTONS)];
     case BTN.device:
     case '/turniket':
       return [...out, send(chat, snap.texts.device, BAR)];

@@ -103,8 +103,16 @@ export class DesktopBackend implements Backend {
     this.authListeners.forEach((l) => l());
   }
 
-  currentProfile() {
-    return this.token ? this.call<Profile | null>('currentProfile') : Promise.resolve(null);
+  /** No sign-in on the PC: it opens straight on the dashboard. */
+  async currentProfile() {
+    if (this.token) {
+      const profile = await this.call<Profile | null>('currentProfile').catch(() => null);
+      if (profile) return profile;
+    }
+    const { token, profile } = await this.call<{ token: string; profile: Profile }>('openSession');
+    this.token = token;
+    writeToken(token);
+    return profile;
   }
 
   onAuthChange(cb: () => void) {
