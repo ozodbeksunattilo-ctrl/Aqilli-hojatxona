@@ -163,9 +163,10 @@ export function createReports(data: ReportData, now = Date.now()) {
     for (const p of perf) {
       lines.push(`👤 <b>${esc(p.name)}</b> — ${num(p.total)} kishi\n     ${p.shifts} smena · ${uzDuration(p.seconds)} · 🚹 ${num(p.male)} · 🚺 ${num(p.female)}`);
     }
-    if (days.length > 1) {
+    // Only days with visitors: a month of "0" lines hides the useful ones.
+    if (days.length > 1 && active.length) {
       lines.push('', '<b>Kunlar bo‘yicha</b>');
-      for (const d of days) if (d.day <= today) lines.push(`${uzDay(d.day, false)}: <b>${num(d.total)}</b> (🚹 ${num(d.male)} · 🚺 ${num(d.female)})`);
+      for (const d of active) if (d.day <= today) lines.push(`${uzDay(d.day, false)}: <b>${num(d.total)}</b> (🚹 ${num(d.male)} · 🚺 ${num(d.female)})`);
     }
     return lines.join('\n');
   }
