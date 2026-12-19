@@ -6,6 +6,7 @@
 import { BackendError, type Backend, type LiveTopic } from './backend';
 import type { CardRow } from '@/components/dashboard/CardsTable';
 import type { RecentPassage } from '@/components/dashboard/RecentPassages';
+import type { KassaSnapshot } from './supabaseBackend';
 import type {
   ActiveShift, ActivityLog, DailyReport, DailyStat, Device, DeviceLog, EmployeePerformance, EntryEvent,
   HourStat, Profile, Settings, Shift, ShiftFilter, TodaySummary,
@@ -173,6 +174,8 @@ export class DesktopBackend implements Backend {
   swapChannels = () => this.call<void>('swapChannels');
   getCardStats = (from: string, to: string) => this.call<CardRow[]>('getCardStats', from, to);
   getRecentPassages = (limit: number) => this.call<RecentPassage[]>('getRecentPassages', limit);
+  /** Day totals and visitors per card and day (Hisobotlar page). */
+  getReportData = (from: string, to: string) => this.call<Required<Pick<KassaSnapshot, 'days' | 'cards'>>>('getReportData', from, to);
   setCardName = (card: string, name: string) => this.call<void>('setCardName', card, name);
   setTelegramToken = (token: string) => this.call<DesktopStatus['bot']>('setTelegramToken', token);
   telegramContacts = () => this.call<TelegramContact[]>('telegramContacts');

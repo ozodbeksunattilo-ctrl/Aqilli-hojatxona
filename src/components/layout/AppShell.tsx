@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -35,12 +36,14 @@ interface NavItem {
 
 const ADMIN_NAV: NavItem[] = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, tone: 'tone-violet', end: true },
+  { to: '/admin/reports', label: 'Reports', icon: FileText, tone: 'tone-sky' },
   { to: '/admin/settings', label: 'Settings', icon: SettingsIcon, tone: 'tone-amber' },
 ];
 
-// smena1 (the shared account) sees the same dashboard as the administrator, nothing else.
+// smena1 (the shared account) sees the same dashboard and reports as the administrator, nothing else.
 const EMPLOYEE_NAV: NavItem[] = [
   { to: '/employee', label: 'Overview', icon: LayoutDashboard, tone: 'tone-violet', end: true },
+  { to: '/employee/reports', label: 'Reports', icon: FileText, tone: 'tone-sky' },
 ];
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {

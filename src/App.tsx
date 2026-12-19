@@ -10,6 +10,7 @@ const Overview = lazy(() => import('./pages/admin/Overview'));
 const Shifts = lazy(() => import('./pages/admin/Shifts'));
 const Employees = lazy(() => import('./pages/admin/Employees'));
 const SettingsPage = lazy(() => import('./pages/admin/Settings'));
+const Reports = lazy(() => import('./pages/admin/Reports'));
 
 function Home() {
   const { profile, ready } = useAuth();
@@ -24,10 +25,12 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireRole role="employee"><AppShell /></RequireRole>}>
         <Route path="/employee" element={<Suspense fallback={<PageLoader />}><Overview /></Suspense>} />
+        <Route path="/employee/reports" element={<Suspense fallback={<PageLoader />}><Reports /></Suspense>} />
       </Route>
       <Route element={<RequireRole role="admin"><AppShell /></RequireRole>}>
         {[
           ['/admin', Overview],
+          ['/admin/reports', Reports],
           ['/admin/shifts', Shifts],
           ['/admin/employees', Employees],
           ['/admin/settings', SettingsPage],

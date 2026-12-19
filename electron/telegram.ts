@@ -11,7 +11,7 @@ import { BAR, esc, num, route, type BotAction, type BotSnapshot, type TgUpdate, 
 import { createReports, reportFrom, type ReportData } from '../shared/reports';
 import type { Core } from './core';
 import type { LinkStatus, TurnstileLink } from './turnstile';
-import { dayTime, hhmm, localParts, uzDuration } from './time';
+import { addDays, dayTime, hhmm, localParts, monthStart, uzDuration } from './time';
 
 export interface BotStatus {
   configured: boolean;
@@ -346,6 +346,8 @@ export class TelegramBot {
     const settings = this.core.settings();
     const today = this.core.today();
     const from = reportFrom(today);
+    // Day and card totals go back a year: the website's Hisobotlar page shows them month by month.
+    const history = monthStart(addDays(today, -365));
     const shifts = new Map<string, Shift>();
     for (const sh of [...this.core.listShifts(null, { from, to: today, limit: 2000 }), ...this.core.listShifts(null, { limit: 10 })]) shifts.set(sh.id, sh);
     return {
@@ -355,9 +357,9 @@ export class TelegramBot {
         id: sh.id, employee_id: sh.employee_id, employee_name: sh.employee_name, start_time: sh.start_time,
         end_time: sh.end_time, status: sh.status, male: sh.male_count, female: sh.female_count,
       })),
-      days: this.core.dayTotals(from, today),
+      days: this.core.dayTotals(history, today),
       employees: this.core.listUsers().filter((u) => u.role === 'employee').map((u) => ({ id: u.id, name: u.full_name, is_active: u.is_active })),
-      cards: this.core.cardDays(from, today).map(({ day, card_no, name, male, female }) => ({ day, card_no, name, male, female })),
+      cards: this.core.cardDays(history, today).map(({ day, card_no, name, male, female }) => ({ day, card_no, name, male, female })),
     };
   }
 

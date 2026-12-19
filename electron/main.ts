@@ -85,6 +85,7 @@ const H: Record<string, [Access, Handler]> = {
   getTodaySummary: ['user', () => core.todaySummary()],
   getCardStats: ['user', (_me, [from, to]) => core.cardStats(String(from), String(to))],
   getRecentPassages: ['user', (_me, [n]) => core.recentPassages(Number(n) || 30)],
+  getReportData: ['user', (_me, [from, to]) => ({ days: core.dayTotals(String(from), String(to)), cards: core.cardDays(String(from), String(to)) })],
   listDevices: ['user', () => core.listDevices()],
   getSettings: ['user', () => core.settings()],
 

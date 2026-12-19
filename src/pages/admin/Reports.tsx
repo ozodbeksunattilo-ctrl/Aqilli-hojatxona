@@ -1,228 +1,183 @@
-import { CalendarDays, Download, FileText, Printer } from '@/components/ui/icons';
+import { CalendarDays, CreditCard, FileText, Mars, Users, Venus } from '@/components/ui/icons';
 import { useState } from 'react';
-import { backend } from '@/services';
+import { desktop, web } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
-import { useSettings } from '@/hooks/useSettings';
-import { formatDate, formatDateParts, formatNumber, pct, todayStr, toDayStr } from '@/lib/format';
+import { addDays, formatDateParts, formatNumber, todayStr } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import { useT } from '@/i18n/I18nProvider';
-import { downloadCsv, toCsv } from '@/utils/csv';
-import { Button } from '@/components/ui/Button';
-import { Card, CardBody, CardHeader } from '@/components/ui/Card';
-import { Input, Segmented } from '@/components/ui/Field';
+import { Card, CardHeader } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Spinner';
-import { ErrorNote, PageHeader } from '@/components/ui/misc';
-import { shiftCsv } from './Shifts';
+import { ErrorNote, PageHeader, StatCard } from '@/components/ui/misc';
+import { CardsTable, type CardRow } from '@/components/dashboard/CardsTable';
 
-function Kpis({ items }: { items: [string, number, string?][] }) {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {items.map(([label, value, cls]) => (
-        <div key={label} className="rounded-xl border bg-elevated/40 px-4 py-3">
-          <div className="label">{label}</div>
-          <div className={`mt-1 text-2xl font-semibold tabular notranslate ${cls ?? ''}`}>{formatNumber(value)}</div>
-        </div>
-      ))}
-    </div>
-  );
+type DayRow = { day: string; male: number; female: number };
+type CardDay = { day: string; card_no: string; name: string; male: number; female: number };
+
+/** today | yesterday | week | month | lastmonth | d:yyyy-mm-dd (one day) | m:yyyy-mm (one month) */
+type Period = string;
+
+const monthStart = (day: string) => `${day.slice(0, 8)}01`;
+const monthEnd = (month: string) => addDays(monthStart(addDays(`${month}-01`, 32)), -1);
+const weekStart = (day: string) => addDays(day, -((new Date(`${day}T00:00:00`).getDay() + 6) % 7));
+const asDate = (day: string) => new Date(`${day}T00:00:00`);
+
+function range(p: Period, today: string): [string, string] {
+  if (p === 'today') return [today, today];
+  if (p === 'yesterday') return [addDays(today, -1), addDays(today, -1)];
+  if (p === 'week') return [weekStart(today), today];
+  if (p === 'month') return [monthStart(today), today];
+  if (p === 'lastmonth') { const end = addDays(monthStart(today), -1); return [monthStart(end), end]; }
+  if (p.startsWith('d:')) return [p.slice(2), p.slice(2)];
+  const m = p.slice(2);
+  return [`${m}-01`, monthEnd(m) > today ? today : monthEnd(m)];
 }
 
-function DailyReportView() {
-  const t = useT();
-  const [day, setDay] = useState(todayStr());
-  const report = useAsync(() => backend.getDailyReport(day), [day], { live: ['events', 'shifts'] });
-  const shifts = useAsync(() => backend.listShifts({ from: day, to: day, limit: 500 }), [day], { live: ['shifts'] });
-  const r = report.data;
-
-  const exportCsv = () => {
-    if (!r) return;
-    const summary = toCsv(
-      [{ k: t('Date'), v: r.date }, { k: t('Men'), v: r.male }, { k: t('Women'), v: r.female }, { k: t('Total'), v: r.total }, { k: t('Outside any shift'), v: r.unassigned }],
-      [{ header: t('Metric'), value: (x) => x.k }, { header: t('Value'), value: (x) => x.v }],
-    );
-    const people = toCsv(r.employees, [
-      { header: t('Employee'), value: (e) => e.name }, { header: t('Shifts'), value: (e) => e.shifts },
-      { header: t('Men'), value: (e) => e.male }, { header: t('Women'), value: (e) => e.female }, { header: t('Total'), value: (e) => e.total },
-    ]);
-    const shiftRows = toCsv(shifts.data ?? [], shiftCsv());
-    downloadCsv(`daily_report_${day}.csv`, [summary, '', people, '', shiftRows].join('\r\n'));
-  };
-
-  const controls = (
-    <div className="no-print flex items-center gap-2">
-      <Input type="date" value={day} max={todayStr()} onChange={(e) => e.target.value && setDay(e.target.value)} className="h-9 w-[132px] sm:w-[150px]" />
-      <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={exportCsv} disabled={!r}>{t('CSV')}</Button>
-      <Button variant="secondary" size="sm" icon={<Printer className="h-3.5 w-3.5" />} onClick={() => window.print()}>{t('Print')}</Button>
-    </div>
-  );
-
-  return (
-    <Card>
-      <CardHeader title={t('Daily report')} subtitle={formatDate(day)} icon={<CalendarDays className="h-4 w-4" />}
-        action={<div className="hidden sm:block">{controls}</div>} />
-      <div className="px-5 pt-4 sm:hidden">{controls}</div>
-      <CardBody className="space-y-5">
-        {report.error && <ErrorNote message={report.error} />}
-        {!r ? <Skeleton className="h-24" /> : (
-          <>
-            <Kpis items={[[t('Total'), r.total], [t('Men'), r.male, 'text-male'], [t('Women'), r.female, 'text-female'], [t('Outside shifts'), r.unassigned]]} />
-            {r.employees.length === 0 ? (
-              <p className="py-8 text-center text-sm text-subtle">{t('No shifts on this day.')}</p>
-            ) : (
-              <>
-                <div className="divide-y rounded-xl border sm:hidden">
-                  {r.employees.map((e) => (
-                    <div key={e.name} className="p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="truncate font-medium">{e.name}</span>
-                        <span className="text-xs text-subtle">{e.shifts} {t('shifts')}</span>
-                      </div>
-                      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                        <div><div className="label">{t('Men')}</div><div className="mt-1 font-semibold text-male">{formatNumber(e.male)}</div></div>
-                        <div><div className="label">{t('Women')}</div><div className="mt-1 font-semibold text-female">{formatNumber(e.female)}</div></div>
-                        <div><div className="label">{t('Total')}</div><div className="mt-1 font-semibold">{formatNumber(e.total)}</div></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="hidden overflow-x-auto rounded-xl border sm:block">
-                  <table className="table-base">
-                    <thead><tr><th>{t('Employee')}</th><th className="text-right">{t('Shifts')}</th><th className="text-right">{t('Men')}</th><th className="text-right">{t('Women')}</th><th className="text-right">{t('Total')}</th><th className="text-right">{t('Share')}</th></tr></thead>
-                    <tbody>
-                      {r.employees.map((e) => (
-                        <tr key={e.name}>
-                          <td className="font-medium">{e.name}</td>
-                          <td className="text-right tabular notranslate">{e.shifts}</td>
-                          <td className="text-right tabular notranslate text-male">{formatNumber(e.male)}</td>
-                          <td className="text-right tabular notranslate text-female">{formatNumber(e.female)}</td>
-                          <td className="text-right font-semibold tabular notranslate">{formatNumber(e.total)}</td>
-                          <td className="text-right tabular notranslate text-muted">{pct(e.total, r.total)}%</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </CardBody>
-    </Card>
-  );
+/** Several cards of one person are added up, like on the dashboard. */
+function byPerson(cards: CardDay[], from: string, to: string): CardRow[] {
+  const by = new Map<string, CardRow>();
+  for (const c of cards) {
+    if (c.day < from || c.day > to) continue;
+    const r = by.get(c.name) ?? { card_no: '', name: c.name, male: 0, female: 0, total: 0 };
+    if (!r.card_no.split(', ').includes(c.card_no)) r.card_no = r.card_no ? `${r.card_no}, ${c.card_no}` : c.card_no;
+    r.male += c.male;
+    r.female += c.female;
+    r.total += c.male + c.female;
+    by.set(c.name, r);
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total);
 }
 
-function MonthlyReportView() {
-  const t = useT();
-  const now = new Date();
-  const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
-  const first = `${month}-01`;
-  const lastDate = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0);
-  const last = toDayStr(lastDate) > todayStr() ? todayStr() : toDayStr(lastDate);
-  const daily = useAsync(() => backend.getDailyStats(first, last), [first, last], { live: ['events'] });
-  const perf = useAsync(() => backend.getEmployeePerformance(first, last), [first, last]);
-  const rows = daily.data ?? [];
-  const male = rows.reduce((n, r) => n + r.male, 0);
-  const female = rows.reduce((n, r) => n + r.female, 0);
-
-  const exportCsv = () => {
-    const days = toCsv(rows, [
-      { header: t('Date'), value: (r) => r.day }, { header: t('Men'), value: (r) => r.male },
-      { header: t('Women'), value: (r) => r.female }, { header: t('Total'), value: (r) => r.total },
-    ]);
-    const people = toCsv(perf.data ?? [], [
-      { header: t('Employee'), value: (p) => p.full_name }, { header: t('Shifts'), value: (p) => p.shifts },
-      { header: t('Hours'), value: (p) => p.hours }, { header: t('Men'), value: (p) => p.male },
-      { header: t('Women'), value: (p) => p.female }, { header: t('Total'), value: (p) => p.total }, { header: t('Visitors per hour'), value: (p) => p.per_hour },
-    ]);
-    downloadCsv(`monthly_report_${month}.csv`, [days, '', people].join('\r\n'));
-  };
-
-  const controls = (
-    <div className="no-print flex items-center gap-2">
-      <Input type="month" value={month} max={todayStr().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-9 w-[132px] sm:w-[150px]" />
-      <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={exportCsv} disabled={!daily.data}>{t('CSV')}</Button>
-      <Button variant="secondary" size="sm" icon={<Printer className="h-3.5 w-3.5" />} onClick={() => window.print()}>{t('Print')}</Button>
-    </div>
-  );
-
-  return (
-    <Card>
-      <CardHeader title={t('Monthly report')} subtitle={formatDateParts(lastDate, { month: 'long', year: 'numeric' })} icon={<FileText className="h-4 w-4" />}
-        action={<div className="hidden sm:block">{controls}</div>} />
-      <div className="px-5 pt-4 sm:hidden">{controls}</div>
-      <CardBody className="space-y-5">
-        {daily.error && <ErrorNote message={daily.error} />}
-        {!daily.data ? <Skeleton className="h-24" /> : (
-          <>
-            <Kpis items={[[t('Total'), male + female], [t('Men'), male, 'text-male'], [t('Women'), female, 'text-female'], [t('Daily average'), Math.round((male + female) / Math.max(1, rows.length))]]} />
-            <div className="grid gap-4 lg:grid-cols-2">
-              <div className="scrollbar-thin max-h-[420px] overflow-auto rounded-xl border">
-                <table className="table-base">
-                  <thead className="sticky top-0 bg-surface"><tr><th>{t('Date')}</th><th className="text-right">{t('Men')}</th><th className="text-right">{t('Women')}</th><th className="text-right">{t('Total')}</th></tr></thead>
-                  <tbody>
-                    {[...rows].reverse().map((r) => (
-                      <tr key={r.day}>
-                        <td>{formatDate(r.day)}</td>
-                        <td className="text-right tabular notranslate text-male">{formatNumber(r.male)}</td>
-                        <td className="text-right tabular notranslate text-female">{formatNumber(r.female)}</td>
-                        <td className="text-right font-semibold tabular notranslate">{formatNumber(r.total)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div>
-                <div className="divide-y rounded-xl border lg:hidden">
-                  {(perf.data ?? []).map((p) => (
-                    <div key={p.employee_id} className="p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="truncate font-medium">{p.full_name}</span>
-                        <span className="text-xs text-subtle">{p.shifts} {t('shifts')}</span>
-                      </div>
-                      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                        <div><div className="label">{t('Hours')}</div><div className="mt-1 font-semibold tabular notranslate">{p.hours.toFixed(1)}</div></div>
-                        <div><div className="label">{t('Visitors')}</div><div className="mt-1 font-semibold tabular notranslate">{formatNumber(p.total)}</div></div>
-                        <div><div className="label">{t('Per hour')}</div><div className="mt-1 font-semibold tabular notranslate">{p.per_hour.toFixed(1)}</div></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="hidden overflow-x-auto rounded-xl border lg:block">
-                  <table className="table-base">
-                    <thead><tr><th>{t('Employee')}</th><th className="text-right">{t('Shifts')}</th><th className="text-right">{t('Hours')}</th><th className="text-right">{t('Visitors')}</th></tr></thead>
-                    <tbody>
-                      {(perf.data ?? []).map((p) => (
-                        <tr key={p.employee_id}>
-                          <td className="font-medium">{p.full_name}</td>
-                          <td className="text-right tabular notranslate">{p.shifts}</td>
-                          <td className="text-right tabular notranslate text-muted">{p.hours.toFixed(1)}</td>
-                          <td className="text-right font-semibold tabular notranslate">{formatNumber(p.total)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-      </CardBody>
-    </Card>
-  );
-}
-
+/**
+ * Hisobotlar: visitors per person (card owner) for today, yesterday, this week, this month, last month,
+ * any day or any month. Kept apart from the live dashboard. Desktop reads its own database,
+ * the website the cash-desk PC's upload (a year of day and card totals).
+ */
 export default function Reports() {
   const t = useT();
-  const [tab, setTab] = useState<'daily' | 'monthly'>('daily');
-  const { data: settings } = useSettings();
+  const today = todayStr();
+  const historyFrom = monthStart(addDays(today, -365));
+  const [period, setPeriod] = useState<Period>('today');
+
+  const pc = useAsync(() => (desktop ? desktop.getReportData(historyFrom, today) : Promise.resolve(null)), [historyFrom, today], { live: ['events'], pollMs: 30_000 });
+  const kassa = useAsync(() => (web ? web.getKassa() : Promise.resolve(null)), [], { pollMs: 15_000 });
+  const src = desktop ? pc : kassa;
+  const days: DayRow[] | undefined = src.data ? src.data.days ?? [] : undefined;
+  const cards: CardDay[] = src.data?.cards ?? [];
+
+  const [from, to] = range(period, today);
+  const sum = (a: string, b: string) => (days ?? []).filter((d) => d.day >= a && d.day <= b)
+    .reduce((s, d) => ({ male: s.male + d.male, female: s.female + d.female }), { male: 0, female: 0 });
+  const total = sum(from, to);
+  const people = byPerson(cards, from, to);
+  // Columns of the day and month tables: everyone who swiped a card in the last year.
+  const names = byPerson(cards, historyFrom, today).map((r) => r.name);
+
+  const dayLabel = (day: string) => {
+    const date = formatDateParts(asDate(day), { weekday: true, day: 'numeric', month: 'long' });
+    return day === today ? `${t('Today')} · ${date}` : day === addDays(today, -1) ? `${t('Yesterday')} · ${date}` : date;
+  };
+  const periodLabel = from === to
+    ? dayLabel(from)
+    : `${formatDateParts(asDate(from), { day: 'numeric', month: 'long' })} — ${formatDateParts(asDate(to), { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+  // Days of the chosen period, newest first; a single day shows the week before it.
+  const listTo = to;
+  const listFrom = from === to ? addDays(to, -6) : from;
+  const dayList: string[] = [];
+  for (let d = listTo; d >= listFrom && dayList.length < 62; d = addDays(d, -1)) dayList.push(d);
+
+  const firstDay = [...(days ?? []).map((d) => d.day), ...cards.map((c) => c.day)].sort()[0] ?? today;
+  const months: string[] = [];
+  for (let m = today.slice(0, 7); m >= firstDay.slice(0, 7) && months.length < 13; m = addDays(`${m}-01`, -1).slice(0, 7)) months.push(m);
+
+  const presets: [Period, string][] = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['lastmonth', 'Last month']];
+
   return (
     <div className="space-y-6">
-      <PageHeader title={t('Reports')} description={t('Exportable daily and monthly reports for {business}.', { business: settings?.business_name ?? t('Workspace') })}
-        actions={<Segmented value={tab} onChange={setTab} options={[{ value: 'daily', label: t('Daily') }, { value: 'monthly', label: t('Monthly') }]} />} />
-      {tab === 'daily' ? <DailyReportView /> : <MonthlyReportView />}
-      <p className="text-xs text-subtle">
-        {t('Reports are generated on the server from the permanent event ledger.')}
-        {settings?.telegram_enabled ? ` ${t('The daily report is also sent to Telegram at {hour}:00.', { hour: String(settings.daily_report_hour).padStart(2, '0') })}` : ''}
-      </p>
+      <PageHeader icon={<FileText />} accent="sky" title={t('Reports')} description={t('Visitors per person: today, yesterday, by week and by month.')} />
+      {src.error && <ErrorNote message={src.error} />}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap rounded-xl border bg-elevated/50 p-1">
+          {presets.map(([p, label]) => (
+            <button key={p} type="button" onClick={() => setPeriod(p)}
+              className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
+                period === p ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg')}>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+        <input type="date" value={from === to ? from : ''} max={today} aria-label={t('Pick a day')}
+          onChange={(e) => e.target.value && setPeriod(`d:${e.target.value}`)}
+          className="h-10 rounded-xl border bg-surface px-3 text-[13px] text-fg notranslate" />
+      </div>
+
+      <div className="text-sm text-muted"><span className="font-medium text-fg">{periodLabel}</span></div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <StatCard label={t('Total')} value={days ? total.male + total.female : undefined} icon={<Users />} accent="violet" index={0} />
+        <StatCard label={t('Men')} value={days ? total.male : undefined} icon={<Mars />} accent="male" index={1} />
+        <StatCard label={t('Women')} value={days ? total.female : undefined} icon={<Venus />} accent="female" index={2} />
+      </div>
+
+      <Card className="overflow-hidden">
+        <CardHeader title={t('Visitors by card')} subtitle={t('Each accepted card swipe at the turnstile is one visitor')} icon={<CreditCard />} tone="tone-amber" />
+        <div className="mt-4">
+          <CardsTable rows={days ? people : undefined} loading={src.loading} />
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardHeader title={t('By day')} subtitle={t('Tap a day to see it above')} icon={<CalendarDays />} tone="tone-sky" />
+        <div className="mt-4 overflow-x-auto scrollbar-thin">
+          <SumTable loading={!days} names={names} t={t}
+            rows={dayList.map((d) => ({ key: d, label: dayLabel(d), active: from === to && from === d, onClick: () => setPeriod(`d:${d}`), ...sum(d, d), people: byPerson(cards, d, d) }))} />
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardHeader title={t('By month')} subtitle={t('Tap a month to see it above')} icon={<CalendarDays />} tone="tone-violet" />
+        <div className="mt-4 overflow-x-auto scrollbar-thin">
+          <SumTable loading={!days} names={names} t={t}
+            rows={months.map((m) => {
+              const [a, b] = range(`m:${m}`, today);
+              const label = formatDateParts(asDate(`${m}-01`), { month: 'long', year: 'numeric' });
+              return { key: m, label: label.charAt(0).toUpperCase() + label.slice(1), active: from === a && to === b, onClick: () => setPeriod(`m:${m}`), ...sum(a, b), people: byPerson(cards, a, b) };
+            })} />
+        </div>
+      </Card>
     </div>
+  );
+}
+
+interface SumRow { key: string; label: string; active: boolean; onClick: () => void; male: number; female: number; people: CardRow[] }
+
+/** One row per day or month: each person's count, then men / women / total. */
+function SumTable({ rows, names, loading, t }: { rows: SumRow[]; names: string[]; loading: boolean; t: ReturnType<typeof useT> }) {
+  return (
+    <table className="table-base">
+      <thead>
+        <tr>
+          <th>{t('Date')}</th>
+          {names.map((n) => <th key={n} className="!text-right notranslate">{n}</th>)}
+          <th className="!text-right !text-male">{t('Men')}</th>
+          <th className="!text-right !text-female">{t('Women')}</th>
+          <th className="!text-right">{t('Total')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {loading ? (
+          <tr><td colSpan={names.length + 4}><Skeleton className="h-6 w-full" /></td></tr>
+        ) : rows.map((r) => (
+          <tr key={r.key} onClick={r.onClick} className={cn('cursor-pointer hover:bg-elevated/60', r.active && 'bg-elevated')}>
+            <td className="whitespace-nowrap font-medium">{r.label}</td>
+            {names.map((n) => <td key={n} className="!text-right tabular notranslate">{formatNumber(r.people.find((p) => p.name === n)?.total ?? 0)}</td>)}
+            <td className="!text-right tabular notranslate !text-male">{formatNumber(r.male)}</td>
+            <td className="!text-right tabular notranslate !text-female">{formatNumber(r.female)}</td>
+            <td className="!text-right text-base font-semibold tabular notranslate">{formatNumber(r.male + r.female)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
