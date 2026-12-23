@@ -15,3 +15,5 @@ dist-electron
 release
 
 .env*
+release-cards/
+release-new/
