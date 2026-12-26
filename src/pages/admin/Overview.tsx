@@ -54,6 +54,8 @@ export default function Overview() {
   const male = desktop ? todaySummary.data?.male : kassa.data ? kassaToday?.male ?? 0 : undefined;
   const female = desktop ? todaySummary.data?.female : kassa.data ? kassaToday?.female ?? 0 : undefined;
   const error = desktop ? todaySummary.error : kassa.error;
+  const activeCardRows = (desktop ? pcCards.data ?? undefined : kassaCards)?.filter((r) => period !== 'today' || r.total > 0);
+  const currentOwner = period === 'today' && activeCardRows && activeCardRows.length === 1 ? activeCardRows[0].name : null;
 
   return (
     <div className="space-y-6">
@@ -82,20 +84,23 @@ export default function Overview() {
       </div>
 
       <Card className="overflow-hidden">
-        <CardHeader title={t('Visitors by card')} subtitle={t('Each accepted card swipe at the turnstile is one visitor')} icon={<CreditCard />} tone="tone-amber"
+        <CardHeader title={t('Visitors by card')} subtitle={currentOwner ? `Smena: ${currentOwner}` : t('Each accepted card swipe at the turnstile is one visitor')} icon={<CreditCard />} tone="tone-amber"
           action={
-            <div className="flex rounded-xl border bg-elevated/50 p-1">
-              {(['today', 'month', 'all'] as const).map((p) => (
-                <button key={p} type="button" onClick={() => setPeriod(p)}
-                  className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
-                    period === p ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg')}>
-                  {t(p === 'today' ? 'Today' : p === 'month' ? 'This month' : 'All time')}
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              {currentOwner && <Badge tone="ok"><LiveDot /> {currentOwner}</Badge>}
+              <div className="flex rounded-xl border bg-elevated/50 p-1">
+                {(['today', 'month', 'all'] as const).map((p) => (
+                  <button key={p} type="button" onClick={() => setPeriod(p)}
+                    className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
+                      period === p ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg')}>
+                    {t(p === 'today' ? 'Today' : p === 'month' ? 'This month' : 'All time')}
+                  </button>
+                ))}
+              </div>
             </div>
           } />
         <div className="mt-4">
-          <CardsTable rows={desktop ? pcCards.data ?? undefined : kassaCards} loading={desktop ? pcCards.loading : kassa.loading} />
+          <CardsTable rows={activeCardRows} loading={desktop ? pcCards.loading : kassa.loading} />
         </div>
       </Card>
 
