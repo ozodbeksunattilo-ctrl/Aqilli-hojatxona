@@ -139,6 +139,11 @@ const H: Record<string, [Access, Handler]> = {
   setOpenAtLogin: ['admin', (_me, [on]) => app.setLoginItemSettings({ openAtLogin: Boolean(on) })],
   backupNow: ['admin', () => backup(true)],
   openDataFolder: ['admin', () => shell.openPath(app.getPath('userData'))],
+  resetData: ['admin', (me) => {
+    core.resetData(me!);
+    for (const f of readdirSync(backupDir).filter((f) => f.endsWith('.db'))) rmSync(join(backupDir, f), { force: true });
+    cloud.push();
+  }],
 };
 
 ipcMain.handle('rpc', async (_e, req: { method: string; args?: unknown[]; token?: string | null }) => {

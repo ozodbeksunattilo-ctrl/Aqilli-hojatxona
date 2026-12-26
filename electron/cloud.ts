@@ -55,6 +55,10 @@ export class CloudSync {
     this.timer = setInterval(() => void this.tick(), INTERVAL_MS);
   }
 
+  push() {
+    if (this.configured) void this.tick();
+  }
+
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;

@@ -80,11 +80,14 @@ export default function Reports() {
     ? dayLabel(from)
     : `${formatDateParts(asDate(from), { day: 'numeric', month: 'long' })} — ${formatDateParts(asDate(to), { day: 'numeric', month: 'long', year: 'numeric' })}`;
 
-  // Days of the chosen period, newest first; a single day shows the week before it.
+  // Days of the chosen period, newest first (only days with visitors; selected/today always shown).
   const listTo = to;
   const listFrom = from === to ? addDays(to, -6) : from;
   const dayList: string[] = [];
-  for (let d = listTo; d >= listFrom && dayList.length < 62; d = addDays(d, -1)) dayList.push(d);
+  for (let d = listTo; d >= listFrom && dayList.length < 62; d = addDays(d, -1)) {
+    const s = sum(d, d);
+    if (s.male + s.female > 0 || d === today || (from === to && d === from)) dayList.push(d);
+  }
 
   const firstDay = [...(days ?? []).map((d) => d.day), ...cards.map((c) => c.day)].sort()[0] ?? today;
   const months: string[] = [];
@@ -154,6 +157,15 @@ interface SumRow { key: string; label: string; active: boolean; onClick: () => v
 
 /** One row per day or month: each person's count, then men / women / total. */
 function SumTable({ rows, names, loading, t }: { rows: SumRow[]; names: string[]; loading: boolean; t: ReturnType<typeof useT> }) {
+  const totals = rows.reduce(
+    (a, r) => {
+      a.male += r.male;
+      a.female += r.female;
+      for (const n of names) a.people[n] = (a.people[n] ?? 0) + (r.people.find((p) => p.name === n)?.total ?? 0);
+      return a;
+    },
+    { male: 0, female: 0, people: {} as Record<string, number> },
+  );
   return (
     <table className="table-base">
       <thead>
@@ -168,6 +180,8 @@ function SumTable({ rows, names, loading, t }: { rows: SumRow[]; names: string[]
       <tbody>
         {loading ? (
           <tr><td colSpan={names.length + 4}><Skeleton className="h-6 w-full" /></td></tr>
+        ) : rows.length === 0 ? (
+          <tr><td colSpan={names.length + 4} className="text-center text-subtle">{t('No data for this period')}</td></tr>
         ) : rows.map((r) => (
           <tr key={r.key} onClick={r.onClick} className={cn('cursor-pointer hover:bg-elevated/60', r.active && 'bg-elevated')}>
             <td className="whitespace-nowrap font-medium">{r.label}</td>
@@ -178,6 +192,17 @@ function SumTable({ rows, names, loading, t }: { rows: SumRow[]; names: string[]
           </tr>
         ))}
       </tbody>
+      {!loading && rows.length > 1 && (
+        <tfoot>
+          <tr className="border-t bg-elevated/40 font-semibold">
+            <td>{t('Total')}</td>
+            {names.map((n) => <td key={n} className="!text-right tabular notranslate">{formatNumber(totals.people[n] ?? 0)}</td>)}
+            <td className="!text-right tabular notranslate !text-male">{formatNumber(totals.male)}</td>
+            <td className="!text-right tabular notranslate !text-female">{formatNumber(totals.female)}</td>
+            <td className="!text-right tabular notranslate">{formatNumber(totals.male + totals.female)}</td>
+          </tr>
+        </tfoot>
+      )}
     </table>
   );
 }

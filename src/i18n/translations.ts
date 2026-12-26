@@ -520,6 +520,11 @@ export const messages: Record<string, Record<Locale, string>> = {
     ru: 'Сервер не подключён — данные симулируются и хранятся только в этом браузере.',
   },
   'Reset demo data': { uz: 'Demo ma’lumotlarini tiklash', 'uz-cyrl': 'Демо маълумотларини тиклаш', ru: 'Сбросить демо-данные' },
+  'Reset all data to zero': { uz: 'Hammasini 0 ga tushirish', 'uz-cyrl': 'Ҳаммасини 0 га тушириш', ru: 'Обнулить все данные' },
+  'Reset all data to zero?': { uz: 'Hamma ma’lumotlar 0 ga tushirilsinmi?', 'uz-cyrl': 'Ҳамма маълумотлар 0 га туширилсинми?', ru: 'Обнулить все данные?' },
+  'All passages, shifts, reports and backups will be deleted. Accounts, employees, turnstiles and settings will stay.': { uz: 'Barcha o‘tishlar, smenalar, hisobotlar va zaxira nusxalar o‘chiriladi. Hisoblar, xodimlar, turniketlar va sozlamalar saqlanib qoladi.', 'uz-cyrl': 'Барча ўтишлар, сменалар, ҳисоботлар ва захира нусхалар ўчирилади. Ҳисоблар, ходимлар, турникетлар ва созламалар сақланиб қолади.', ru: 'Все проходы, смены, отчёты и резервные копии будут удалены. Учётные записи, сотрудники, турникеты и настройки останутся.' },
+  'Reset to zero': { uz: '0 ga tushirish', 'uz-cyrl': '0 га тушириш', ru: 'Обнулить' },
+  'All data reset to zero': { uz: 'Hamma ma’lumotlar 0 ga tushirildi', 'uz-cyrl': 'Ҳамма маълумотлар 0 га туширилди', ru: 'Все данные обнулены' },
   ' — simulated turnstile events are accepted and tagged “simulated”. Switch to production in Settings once hardware is connected.': {
     uz: ' — simulyatsiya qilingan turniket hodisalari qabul qilinadi va „simulated“ deb belgilanadi. Apparat ulangandan keyin Sozlamalarda ishlab chiqarish rejimiga o‘ting.',
     'uz-cyrl': ' — симуляция қилинган турникет ҳодисалари қабул қилинади ва „simulated“ деб белгиланади. Аппарат улангандан кейин Созламаларда ишлаб чиқариш режимига ўтинг.',

@@ -687,4 +687,17 @@ export class Core extends EventEmitter<CoreEvents> {
     ).all(Math.min(limit, 500)) as unknown as (Omit<ActivityLog, 'details'> & { details: string })[];
     return rows.map((r) => ({ ...r, details: parse(r.details, {}) }));
   }
+
+  resetData(me: Profile) {
+    tx(this.db, () => {
+      this.db.exec('DELETE FROM events; DELETE FROM shifts; DELETE FROM device_logs; DELETE FROM outbox; DELETE FROM activity;');
+      this.db.exec('UPDATE devices SET last_seen = NULL, last_event_at = NULL');
+      this.db.exec("DELETE FROM kv WHERE key LIKE 'dahua_cursor:%' OR key IN ('daily_report_sent_for', 'turnstile_offline_alerted')");
+      this.log(me.id, 'data.reset');
+    });
+    this.live('events');
+    this.live('shifts');
+    this.live('devices');
+    this.live('settings');
+  }
 }

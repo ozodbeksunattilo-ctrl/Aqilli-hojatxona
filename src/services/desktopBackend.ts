@@ -182,6 +182,7 @@ export class DesktopBackend implements Backend {
   setOpenAtLogin = (on: boolean) => this.call<void>('setOpenAtLogin', on);
   backupNow = () => this.call<string>('backupNow');
   openDataFolder = () => this.call<void>('openDataFolder');
+  resetData = () => this.call<void>('resetData');
 
   subscribe(cb: (topic: LiveTopic) => void) {
     return this.bridge.onLive((t) => cb(t as LiveTopic));
