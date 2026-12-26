@@ -43,8 +43,8 @@ interface DemoState {
 
 const KEY = 'sr-demo-state-v2';
 const SESSION_KEY = 'sr-demo-session';
-// v4: real accounts, no generated history (bumping the version re-seeds old browsers).
-const VERSION = 4;
+// v5: standard demo passwords, matching the desktop app and README.
+const VERSION = 5;
 
 const uid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
@@ -57,10 +57,10 @@ function seed(): DemoState {
   return {
     version: VERSION,
     users: [
-      user('admin', 'Administrator', 'admin', 'admin777'),
-      user('smena1', '1-smena', 'employee', 'smena111'),
-      user('smena2', '2-smena', 'employee', 'smena222'),
-      user('smena3', '3-smena', 'employee', 'smena333'),
+      user('admin', 'Administrator', 'admin', 'admin123'),
+      user('smena1', '1-smena', 'employee', 'smena123'),
+      user('smena2', '2-smena', 'employee', 'smena123'),
+      user('smena3', '3-smena', 'employee', 'smena123'),
     ],
     shifts: [],
     events: [],
@@ -203,19 +203,24 @@ export class DemoBackend implements Backend {
       .map((x) => this.toShift(s, x));
   }
 
-  async startShift() {
+  async startShift(employeeId?: string) {
     await sleep(250);
     return this.mutate((s) => {
       const me = this.requireUser(s);
-      if (me.role !== 'employee') throw new BackendError('Only employees can start shifts');
-      if (s.shifts.some((x) => x.status === 'active' && x.employee_id === me.id)) throw new BackendError('You already have an active shift');
+      let ownerId = me.id;
+      if (me.role === 'admin' && employeeId) {
+        const u = s.users.find((x) => x.id === employeeId);
+        if (!u || u.role !== 'employee' || !u.is_active) throw new BackendError('Xodim topilmadi');
+        ownerId = u.id;
+      }
+      if (s.shifts.some((x) => x.status === 'active' && x.employee_id === ownerId)) throw new BackendError('You already have an active shift');
       const other = s.shifts.find((x) => x.status === 'active');
       if (s.settings.single_shared_shift && other) {
         const name = s.users.find((u) => u.id === other.employee_id)?.full_name;
         throw new BackendError(`Another shift is in progress (${name}). It must be ended first.`);
       }
       const row: StoredShift = {
-        id: uid(), employee_id: me.id, start_time: nowIso(), end_time: null, male_count: 0, female_count: 0,
+        id: uid(), employee_id: ownerId, start_time: nowIso(), end_time: null, male_count: 0, female_count: 0,
         late_male_count: 0, late_female_count: 0, status: 'active', end_reason: null,
       };
       s.shifts.push(row);

@@ -129,7 +129,7 @@ export class DesktopBackend implements Backend {
 
   // shifts
   getActiveShifts = () => this.call<ActiveShift[]>('getActiveShifts');
-  startShift = () => this.call<Shift>('startShift');
+  startShift = (employeeId?: string) => this.call<Shift>('startShift', employeeId);
   endShift = (id: string) => this.call<Shift>('endShift', id);
   listShifts = (f: ShiftFilter) => this.call<Shift[]>('listShifts', f);
 
@@ -183,6 +183,7 @@ export class DesktopBackend implements Backend {
   backupNow = () => this.call<string>('backupNow');
   openDataFolder = () => this.call<void>('openDataFolder');
   resetData = () => this.call<void>('resetData');
+  resetDayData = (day: string) => this.call<void>('resetDayData', day);
 
   subscribe(cb: (topic: LiveTopic) => void) {
     return this.bridge.onLive((t) => cb(t as LiveTopic));

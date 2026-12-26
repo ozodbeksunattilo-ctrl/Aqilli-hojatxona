@@ -10,6 +10,7 @@ import type {
 } from '../src/types/domain';
 import { tx, type DB } from './db';
 import { addDays, dayOf, localParts } from './time';
+import { segmentCardShifts, type RawShiftEvent } from '../shared/cardShifts';
 
 export type LiveTopic = 'events' | 'shifts' | 'devices' | 'settings';
 
@@ -233,10 +234,15 @@ export class Core extends EventEmitter<CoreEvents> {
     }));
   }
 
-  startShift(me: Profile) {
-    if (me.role !== 'employee') throw new AppError('Smenani faqat xodim ochadi');
+  startShift(me: Profile, employeeId?: string) {
+    let ownerId = me.id;
+    if (me.role === 'admin' && employeeId) {
+      const u = this.userById(employeeId);
+      if (!u || u.role !== 'employee' || !u.is_active) throw new AppError('Xodim topilmadi');
+      ownerId = u.id;
+    }
     const shift = tx(this.db, () => {
-      const mine = this.db.prepare("SELECT 1 FROM shifts WHERE status = 'active' AND employee_id = ?").get(me.id);
+      const mine = this.db.prepare("SELECT 1 FROM shifts WHERE status = 'active' AND employee_id = ?").get(ownerId);
       if (mine) throw new AppError('Sizda ochiq smena bor');
       if (this.settings().single_shared_shift) {
         const other = this.shiftQuery("WHERE s.status = 'active' LIMIT 1")[0];
@@ -245,7 +251,7 @@ export class Core extends EventEmitter<CoreEvents> {
       const id = randomUUID();
       const now = new Date();
       this.db.prepare("INSERT INTO shifts (id, employee_id, start_time, start_day, status) VALUES (?, ?, ?, ?, 'active')")
-        .run(id, me.id, now.toISOString(), dayOf(now, this.tz));
+        .run(id, ownerId, now.toISOString(), dayOf(now, this.tz));
       this.log(me.id, 'shift.started', { shift_id: id });
       return this.shiftById(id)!;
     });
@@ -394,29 +400,40 @@ export class Core extends EventEmitter<CoreEvents> {
     this.live('events');
   }
 
+  /** Card-based alternating shift segmentation over all recorded events. */
+  segmented() {
+    const rows = this.db.prepare(
+      'SELECT id, day, hour, gender, card_no, attribution, source FROM events ORDER BY occurred_at ASC, id ASC',
+    ).all() as unknown as RawShiftEvent[];
+    return segmentCardShifts(rows, this.cardNames());
+  }
+
   /**
    * Visitors per person between two business days (inclusive): the cards with the same owner name
-   * are added up (`card_no` lists them). Named cards are listed even with 0.
+   * are added up (`card_no` lists them). On a single day, only that day's shift owner is listed
+   * so two employees never mix on the same day.
    */
   cardStats(from: string, to: string): CardStat[] {
     const names = this.cardNames();
-    const rows = this.db.prepare(
-      "SELECT card_no, SUM(gender = 'male') AS male, SUM(gender = 'female') AS female FROM events WHERE day BETWEEN ? AND ? AND card_no IS NOT NULL GROUP BY card_no",
-    ).all(from, to) as unknown as { card_no: string; male: number; female: number }[];
-    const counts = new Map(rows.map((r) => [r.card_no, r]));
-    const byName = new Map<string, CardStat & { cards: string[] }>();
-    for (const card of new Set([...Object.keys(names), ...counts.keys()])) {
-      const name = names[card] ?? card;
-      const c = counts.get(card);
-      const x = byName.get(name) ?? { card_no: '', name, male: 0, female: 0, total: 0, cards: [] };
-      x.cards.push(card);
-      x.male += Number(c?.male ?? 0);
-      x.female += Number(c?.female ?? 0);
+    const seg = this.segmented();
+    const byName = new Map<string, CardStat & { cards: Set<string> }>();
+    const addRow = (card: string, name: string, male: number, female: number) => {
+      const x = byName.get(name) ?? { card_no: '', name, male: 0, female: 0, total: 0, cards: new Set<string>() };
+      x.cards.add(card);
+      x.male += male;
+      x.female += female;
       x.total = x.male + x.female;
       byName.set(name, x);
+    };
+    const filtered = seg.cardDays.filter((r) => r.day >= from && r.day <= to);
+    for (const r of filtered) addRow(r.card_no, r.name, r.male, r.female);
+
+    const singleDayHasOwner = from === to && (seg.ownerByDay.has(from) || filtered.length > 0);
+    if (!singleDayHasOwner) {
+      for (const [card, name] of Object.entries(names)) addRow(card, name, 0, 0);
     }
     return [...byName.values()]
-      .map(({ cards, ...r }) => ({ ...r, card_no: cards.sort().join(', ') }))
+      .map(({ cards, ...r }) => ({ ...r, card_no: [...cards].sort().join(', ') }))
       .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   }
 
@@ -429,11 +446,7 @@ export class Core extends EventEmitter<CoreEvents> {
 
   /** Same as cardStats, one row per business day (only days with visitors) — for the bot and the website. */
   cardDays(from: string, to: string): (CardStat & { day: string })[] {
-    const names = this.cardNames();
-    const rows = this.db.prepare(
-      "SELECT day, card_no, SUM(gender = 'male') AS male, SUM(gender = 'female') AS female FROM events WHERE day BETWEEN ? AND ? AND card_no IS NOT NULL GROUP BY day, card_no ORDER BY day",
-    ).all(from, to) as unknown as { day: string; card_no: string; male: number; female: number }[];
-    return rows.map((r) => ({ day: r.day, card_no: r.card_no, name: names[r.card_no] ?? r.card_no, male: Number(r.male), female: Number(r.female), total: Number(r.male) + Number(r.female) }));
+    return this.segmented().cardDays.filter((r) => r.day >= from && r.day <= to);
   }
 
   /** LAN controller answered: only the turnstile it counts for is reachable. */
@@ -463,10 +476,7 @@ export class Core extends EventEmitter<CoreEvents> {
   }
 
   private counts(from: string, to: string) {
-    return this.db.prepare(
-      `SELECT day, hour, SUM(gender = 'male') AS male, SUM(gender = 'female') AS female, SUM(attribution = 'unassigned') AS unassigned, SUM(source = 'simulated') AS simulated
-       FROM events WHERE day >= ? AND day <= ? GROUP BY day, hour`,
-    ).all(from, to) as { day: string; hour: number; male: number; female: number; unassigned: number; simulated: number }[];
+    return this.segmented().hourly.filter((h) => h.day >= from && h.day <= to);
   }
 
   todaySummary(): TodaySummary {
@@ -699,5 +709,32 @@ export class Core extends EventEmitter<CoreEvents> {
     this.live('shifts');
     this.live('devices');
     this.live('settings');
+  }
+
+  resetDayData(me: Profile, day: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new AppError('Noto‘g‘ri sana');
+    tx(this.db, () => {
+      const seg = this.segmented();
+      const allRows = this.db.prepare('SELECT id, event_id, day FROM events').all() as { id: number; event_id: string; day: string }[];
+      const toDelete = allRows.filter((row) => {
+        const effDay = seg.eventDayById.get(row.id);
+        return effDay ? effDay === day : row.day === day;
+      });
+      if (toDelete.length) {
+        const delEvent = this.db.prepare('DELETE FROM events WHERE id = ?');
+        const delLog = this.db.prepare('DELETE FROM device_logs WHERE event_id = ?');
+        for (const row of toDelete) {
+          delEvent.run(row.id);
+          delLog.run(row.event_id);
+        }
+      }
+      this.db.prepare('DELETE FROM shifts WHERE start_day = ?').run(day);
+      this.db.prepare("DELETE FROM kv WHERE key = 'daily_report_sent_for'");
+      this.db.prepare("INSERT INTO activity (user_id, action, details, created_at) VALUES (?, 'data.day_reset', ?, ?)")
+        .run(me.id, json({ day, deleted_events: toDelete.length }), nowIso());
+    });
+    this.live('events');
+    this.live('shifts');
+    this.live('devices');
   }
 }

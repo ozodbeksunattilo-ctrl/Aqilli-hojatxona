@@ -59,6 +59,20 @@ describe('desktop core', () => {
     expect(core.startShift(bekzod).employee_name).toBe('Bekzod Aliyev');
   });
 
+  it('deletes only the selected day data', () => {
+    const { core, admin, asqar } = setup();
+    const shift = core.startShift(asqar);
+    core.ingestPassage({ channel: 1, eventId: 'day-25', source: 'hardware' });
+    core.db.prepare('UPDATE shifts SET start_day = ? WHERE id = ?').run('2026-12-25', shift.id);
+    core.db.prepare("UPDATE events SET day = '2026-12-25' WHERE event_id = 'day-25'").run();
+    core.endShift(asqar, shift.id);
+
+    core.resetDayData(admin, '2026-12-25');
+    expect(core.todaySummary().total).toBe(0);
+    expect(core.listShifts(admin, { from: '2026-12-25', to: '2026-12-25' })).toEqual([]);
+    expect(core.db.prepare("SELECT COUNT(*) AS n FROM events WHERE day = '2026-12-25'").get()).toEqual({ n: 0 });
+  });
+
   it('does not count a disabled turnstile', () => {
     const { core, admin } = setup();
     core.updateDevice(admin, 'WOMEN-001', { status: 'disabled' });

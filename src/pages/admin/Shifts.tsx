@@ -1,4 +1,4 @@
-import { CalendarClock, Download, FilterX } from '@/components/ui/icons';
+import { CalendarClock, Download, FilterX, Play } from '@/components/ui/icons';
 import { useState } from 'react';
 import { backend, errorMessage } from '@/services';
 import { useAsync } from '@/hooks/useAsync';
@@ -36,8 +36,11 @@ export default function Shifts() {
   const [from, setFrom] = useState(addDays(todayStr(), -29));
   const [to, setTo] = useState(todayStr());
   const [status, setStatus] = useState<'' | ShiftStatus>('');
+  const [startEmployeeId, setStartEmployeeId] = useState('');
+  const [starting, setStarting] = useState(false);
 
   const employees = useAsync(() => backend.listEmployees(), []);
+  const activeShifts = useAsync(() => backend.getActiveShifts(), [], { live: ['shifts'] });
   const shifts = useAsync(
     () => backend.listShifts({ employeeId: employeeId || undefined, from: from || undefined, to: to || undefined, status: status || undefined, limit: 1000 }),
     [employeeId, from, to, status],
@@ -45,6 +48,26 @@ export default function Shifts() {
   );
 
   const rows = shifts.data ?? [];
+
+  const startShift = async () => {
+    if (!startEmployeeId) {
+      toast.error(t('Could not start shift'), t('Employee'));
+      return;
+    }
+    setStarting(true);
+    try {
+      const active = activeShifts.data?.[0];
+      if (active) await backend.endShift(active.id);
+      await backend.startShift(startEmployeeId);
+      toast.success(active ? t('Shift switched') : t('Shift started'),
+        active ? t('The old shift was closed and visitor counting was assigned to the new employee.') : t('Visitor counting is now assigned to your shift.'));
+      await Promise.all([activeShifts.reload(), shifts.reload()]);
+    } catch (e) {
+      toast.error(t('Could not start shift'), errorMessage(e));
+    } finally {
+      setStarting(false);
+    }
+  };
 
   const endShift = async (s: Shift) => {
     try {
@@ -85,6 +108,31 @@ export default function Shifts() {
           <Button variant="ghost" icon={<FilterX className="h-4 w-4" />} onClick={() => { setEmployeeId(''); setFrom(''); setTo(''); setStatus(''); }}>
             {t('Clear')}
           </Button>
+        </div>
+      </Card>
+
+      <Card className="mb-4 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field label={t('Employee')} className="sm:min-w-64">
+            <Select value={startEmployeeId} onChange={(e) => setStartEmployeeId(e.target.value)}>
+              <option value="">{t('Select employee')}</option>
+              {employees.data?.filter((e) => e.role === 'employee' && e.is_active).map((e) => (
+                <option key={e.id} value={e.id}>{e.full_name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Button variant="success" icon={<Play className="h-4 w-4" />} loading={starting}
+            disabled={!startEmployeeId && !activeShifts.data?.length} onClick={() => void startShift()}>
+            {activeShifts.data?.length ? t('Switch shift') : t('Start shift')}
+          </Button>
+          {activeShifts.data?.length ? (
+            <span className="pb-2 text-[13px] text-subtle">
+              {t('{name} has been on shift since {time}.', {
+                name: activeShifts.data[0].employee_name,
+                time: new Date(activeShifts.data[0].start_time).toLocaleTimeString(),
+              })}
+            </span>
+          ) : null}
         </div>
       </Card>
 

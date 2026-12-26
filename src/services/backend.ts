@@ -34,7 +34,7 @@ export interface Backend {
 
   // shifts
   getActiveShifts(): Promise<ActiveShift[]>;
-  startShift(): Promise<Shift>;
+  startShift(employeeId?: string): Promise<Shift>;
   endShift(shiftId: string): Promise<Shift>;
   listShifts(filter: ShiftFilter): Promise<Shift[]>;
 

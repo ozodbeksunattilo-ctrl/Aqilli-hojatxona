@@ -43,9 +43,9 @@ self-contained in-browser backend with 5 weeks of generated history. Demo accoun
 | Username | Password | Role |
 |----------|----------|------|
 | `admin` | `admin123` | Administrator |
-| `asqar` | `asqar123` | Employee |
-| `bekzod` | `bekzod123` | Employee |
-| `dilnoza` | `dilnoza123` | Employee |
+| `smena1` | `smena123` | Employee |
+| `smena2` | `smena123` | Employee |
+| `smena3` | `smena123` | Employee |
 
 Tip: open the admin in one tab and an employee in another (sessions are per tab).
 Start a shift as the employee, then use **Overview → Turnstile simulator** as admin

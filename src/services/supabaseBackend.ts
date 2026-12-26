@@ -103,7 +103,7 @@ export class SupabaseBackend implements Backend {
     return this.rpc<any[]>('get_active_shifts');
   }
 
-  async startShift() {
+  async startShift(_employeeId?: string) {
     const row = await this.rpc<Omit<Shift, 'employee_name'>>('start_shift');
     return { ...row, employee_name: '' };
   }

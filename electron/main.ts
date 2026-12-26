@@ -78,7 +78,7 @@ const H: Record<string, [Access, Handler]> = {
   defaultAdminPassword: ['public', () => core.defaultAdminPassword()],
 
   getActiveShifts: ['user', () => core.activeShifts()],
-  startShift: ['user', (me) => core.startShift(me!)],
+  startShift: ['user', (me, [employeeId]) => core.startShift(me!, employeeId ? String(employeeId) : undefined)],
   endShift: ['user', (me, [id]) => core.endShift(me!, String(id))],
   listShifts: ['user', (me, [f]) => core.listShifts(me!, (f ?? {}) as ShiftFilter)],
   listEvents: ['user', (me, [o]) => core.listEvents(me!, (o ?? {}) as { shiftId?: string; limit?: number })],
@@ -142,6 +142,10 @@ const H: Record<string, [Access, Handler]> = {
   resetData: ['admin', (me) => {
     core.resetData(me!);
     for (const f of readdirSync(backupDir).filter((f) => f.endsWith('.db'))) rmSync(join(backupDir, f), { force: true });
+    cloud.push();
+  }],
+  resetDayData: ['admin', (me, [day]) => {
+    core.resetDayData(me!, String(day ?? ''));
     cloud.push();
   }],
 };
